@@ -125,4 +125,10 @@ php tests/run.php
 
 ## License
 
-MIT
+Copyright (C) 2026 Chupp Development Works.
+
+SunUP is open source under the [GNU Affero General Public License, version 3](LICENSE).
+If you change it and other people use your version, even only over the internet, you have to
+offer them the source code of that version under the same license.
+
+This is a summary. The license itself is what counts.
