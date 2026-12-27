@@ -11,7 +11,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 ## Contents
 
 - [What it does](#what-it-does)
-- [Install](#install): [your server](#1-set-up-your-server), [the tunnel](#2-add-a-tunnel), [the lock](#3-lock-the-manager), [first steps](#4-first-steps)
+- [Install](#install): [the container](#1-make-a-container), [SunUP](#2-install-sunup), [your addresses](#3-connect-your-addresses), [the lock](#4-lock-the-manager), [your first release](#5-publish-something)
 - [Start and stop SunUP](#start-and-stop-sunup)
 - [Manage your downloads](#manage-your-downloads): [projects](#projects), [releases](#releases), [staged rollouts](#staged-rollouts), [pull a bad release](#pull-a-bad-release), [other files](#other-files)
 - [Copy releases from GitHub](#copy-releases-from-github)
@@ -45,9 +45,14 @@ It runs on your own server as a service that starts by itself. There's no databa
 
 ## Install
 
-You need a server or container, and a free [Cloudflare account](https://dash.cloudflare.com/sign-up) with a domain on it. These steps use `example.com`, so put your own domain in its place.
+Follow these five steps in order. You don't need to look anything up elsewhere, and you can stop after any step and pick it up later.
 
-You'll set up two addresses. Both go to the same server:
+**What you need**
+
+- A Proxmox server, or any machine or VM with Debian 12 or 13.
+- A free [Cloudflare account](https://dash.cloudflare.com/sign-up), with [a domain added to it](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/).
+
+These steps use `example.com`, so put your own domain in its place. You'll end up with this:
 
 | Address | What it's for | Who gets in |
 | --- | --- | --- |
@@ -55,74 +60,148 @@ You'll set up two addresses. Both go to the same server:
 | `downloads.example.com/admin` | The manager | Only you |
 | `files.example.com` | The files themselves, kept away from the address where you sign in | Anyone |
 
-### 1. Set up your server
+### 1. Make a container
 
-**Debian 12 or 13.** Use a container or VM of its own, with enough disk for your files. Copy all of this, put in your own two addresses, and run it as root:
+Already have a Debian machine just for this? Sign in to it as root and go to [step 2](#2-install-sunup).
+
+In the Proxmox web page:
+
+1. In the list on the left, select your **local** storage, then **CT Templates**, then **Templates**. Search for `debian-13-standard`, select it, and select **Download**.
+2. At the top right, select **Create CT**, and go through the tabs:
+
+   | Tab | What to enter |
+   | --- | --- |
+   | General | Hostname `sunup`, and a password you'll remember. Leave **Unprivileged container** and **Nesting** ticked. Debian 13 doesn't start properly without Nesting. |
+   | Template | The Debian template you downloaded. |
+   | Disks | 8 GB, plus room for your files. |
+   | CPU | 2 cores. |
+   | Memory | 1024 MB. |
+   | Network | Under **IPv4**, choose **Static**. Enter a free address on your network, such as `192.168.1.50/24`, and your router as the gateway, such as `192.168.1.1`. |
+   | DNS | Leave it as it is. |
+
+3. On **Confirm**, tick **Start after created**, and select **Finish**.
+4. Select the new container, then **Options**. Set **Start at boot** to **Yes**, so SunUP comes back when Proxmox restarts.
+5. Select **Console**. Sign in as `root`, with the password you chose.
+
+The address you entered, without the `/24`, is your **SunUP IP**. You may need it in step 3.
+
+### 2. Install SunUP
+
+In the container, run these two lines as root. Put your own two addresses in the second one:
 
 ```sh
-apt update && apt install -y curl
+apt update && apt install -y curl sudo
 curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash -s -- downloads.example.com files.example.com
 ```
 
-**Docker.** Run this as root and answer the questions:
+At the end it says `Done`, and shows your password. **Save the password now.**
 
-```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install.sh)"
-```
-
-Either way, save the password it shows at the end. SunUP keeps running until you stop it, also after a crash or a reboot. To check it:
+To check that it's running:
 
 ```sh
 curl http://127.0.0.1:8080/healthz
 ```
 
-You should see `{"ok":true}`.
+You should see `{"ok":true}`. Your address doesn't work yet. That's the next step.
 
-Only want to try it on your own network? On Debian, end the command at `bash`. It then shows an address you can open right away.
+<details>
+<summary>Just trying it out, or using Docker instead?</summary>
 
-### 2. Add a tunnel
+**To try it on your own network,** without a domain, run this instead. It shows an address you can open right away, and you can skip steps 3 and 4. To put it online later, run the command above.
 
-A Cloudflare Tunnel connects your server to Cloudflare. SunUP doesn't include one, so use one you have or make one here.
+```sh
+curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash
+```
 
-1. In the Cloudflare dashboard, go to **Networking**, then **Tunnels**. Open your tunnel, or select **Create a tunnel** and run the command it gives you.
-2. On the **Routes** tab, select **Add route**, then **Published application**. Enter `downloads.example.com` and a service URL:
+**With Docker,** on any Linux server, run this as root and answer the questions:
 
-   | Where your tunnel runs | Service URL |
-   | --- | --- |
-   | On the same machine as SunUP | `http://127.0.0.1:8080` |
-   | On another machine | `http://YOUR-SUNUP-IP:8080` |
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install.sh)"
+```
 
-3. Do the same for `files.example.com`, with the same service URL.
-4. **Only if the tunnel is on another machine,** let that machine in. On your SunUP server, run the installer again with the tunnel machine's IP at the end:
+</details>
+
+### 3. Connect your addresses
+
+A Cloudflare Tunnel connects your server to your domain. You don't open any ports on your router. Choose the one that fits you:
+
+#### You don't have a tunnel yet
+
+Put it in the same container as SunUP.
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Networking**, then **Tunnels**, and select **Create a tunnel**.
+2. Enter a name, such as `sunup`, and select **Create Tunnel**.
+3. Choose **Debian**. Copy the command it shows, and run it in the SunUP container.
+4. Wait until it says it's connected, then select **Continue**.
+
+Then [add your addresses](#add-your-addresses).
+
+#### You already have a tunnel on another machine
+
+SunUP lets nobody in but itself until you tell it where the tunnel is.
+
+1. On the machine with the tunnel, run `hostname -I`. The first number is its IP.
+2. In the SunUP container, run this with that IP at the end:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash -s -- 192.168.1.20
    ```
 
-   With Docker you can skip this, because every machine on your network can already reach it.
-5. Open `https://downloads.example.com`. You should see an empty list of software.
+3. Go back to the machine with the tunnel and run this, with your SunUP IP. You should see `{"ok":true}`:
+
+   ```sh
+   curl http://192.168.1.50:8080/healthz
+   ```
+
+Then [add your addresses](#add-your-addresses).
+
+#### Add your addresses
+
+1. In the Cloudflare dashboard, go to **Networking**, then **Tunnels**, and select your tunnel. It should say **Healthy**.
+2. On the **Routes** tab, select **Add route**, then **Published application**.
+3. For the subdomain, enter `downloads`. Then choose your domain.
+4. For **Service URL**, enter one of these, and select **Add route**:
+
+   | Where your tunnel is | Service URL |
+   | --- | --- |
+   | In the same container as SunUP | `http://127.0.0.1:8080` |
+   | On another machine | `http://192.168.1.50:8080`, with your SunUP IP |
+
+5. Do it once more, with `files` as the subdomain and the same service URL.
+6. Open `https://downloads.example.com`. You should see a page that says nothing has been published yet.
 
 **No Cloudflare?** Any proxy with HTTPS works, such as nginx or Caddy. Send both addresses to port 8080, keep the `Host` header, and allow uploads of 17 MB. Then put the name of the header with the visitor's IP in [`TRUSTED_IP_HEADER`](#settings).
 
-### 3. Lock the manager
+### 4. Lock the manager
 
-The manager has a password. This puts your Cloudflare login in front of it, so nobody else even reaches the password page.
+The manager has a password. This puts a Cloudflare sign-in in front of it, so nobody else even reaches the password page. You can skip it and come back later, because the password still protects the manager.
 
-1. In the Cloudflare dashboard, open **Zero Trust**. Go to **Access controls**, then **Applications**. Select **Create new application**, then **Self-hosted and private**.
-2. Add the public hostname `downloads.example.com`, with `admin` as the path. Don't leave the path empty, or everyone will have to sign in to download.
-3. Add an **Allow** policy that includes only your own email address. Save.
+1. In the Cloudflare dashboard, open **Zero Trust**. The first time, it asks for a team name, a plan and payment details. Choose the **Free** plan. It still asks for payment details, but Cloudflare says you won't be charged.
+2. Go to **Integrations**, then **Identity providers**. If **One-time PIN** isn't in your list, select **Add new identity provider**, then **One-time PIN**. It emails you a code when you sign in.
+3. Go to **Access controls**, then **Applications**. Select **Create new application**, then **Self-hosted and private**.
+4. Select **Add public hostname**. Enter `downloads` as the subdomain, choose your domain, and enter `admin` as the path. Don't leave the path empty, or everyone will have to sign in to download.
+5. Under **Access policies**, create a policy with the action **Allow** that includes **Emails**, and enter only your own email address.
+6. Select **Create**.
 
-Now open `https://downloads.example.com/admin`. Cloudflare asks who you are first, then SunUP asks for the password. Your apps, the download button and the [terminal tool](#publish-from-a-terminal) aren't affected.
+To check it, open `https://downloads.example.com/admin/projects` in a private window. Cloudflare should ask who you are, before you see anything from SunUP. Then open `https://downloads.example.com` there too. That one should open without signing in.
 
-### 4. First steps
+Your apps, the download button and the [terminal tool](#publish-from-a-terminal) aren't affected.
 
-Everything here is done in the manager, with no code.
+### 5. Publish something
+
+Everything here is done in the manager, at `https://downloads.example.com/admin`. Sign in with the password from step 2.
 
 1. **Add a project.** On the **Projects** tab, select **Add project**. Enter a name and an address, such as `my-app`. Its page is then at `/my-app`.
 2. **Make it yours.** On the project's **Settings** tab, add a tagline, your website and a color.
 3. **Publish a release.** Select **New release** and enter a version, such as `1.0.0`. Upload your files, write the notes, and select **Publish**. Already on GitHub? [Copy your releases](#copy-releases-from-github) instead.
-4. **Put a button on your website.** Copy the line on the project's [**Connect**](#download-button-for-your-website) tab.
-5. **Tell your app about updates.** [Add an update check](#update-checks-in-your-app).
+4. **Check it.** Select **Open its page**, and download your file.
+
+That's all you need. When you're ready:
+
+- [Name your site](#settings), with `SITE_NAME`.
+- [Put a download button on your website](#download-button-for-your-website).
+- [Have your app check for updates](#update-checks-in-your-app).
+- [Set up backups](#back-up).
 
 ## Start and stop SunUP
 
@@ -238,20 +317,26 @@ For a private repository, or if GitHub says you've made too many requests, add a
 
 ## Publish from a terminal
 
-`cli/sunup.php` is a single file that needs PHP 8.1 or newer, with curl and sodium. Copy it into your own project or build pipeline.
+The terminal tool is a single file. It needs PHP 8.1 or newer, with curl and sodium. Use it on your own computer, or in your build pipeline.
 
-1. On the **API tokens** tab, select **Create token**. Limit it to one project if you can. It's only shown once.
-2. Tell the tool where your server is:
+1. Download it:
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/cli/sunup.php
+   ```
+
+2. On the **API tokens** tab, select **Create token**. Limit it to one project if you can. It's only shown once.
+3. Tell the tool where your server is:
 
    ```sh
    export SUNUP_URL=https://downloads.example.com
    export SUNUP_TOKEN=dl_...
    ```
 
-3. Publish:
+4. Publish:
 
    ```sh
-   php cli/sunup.php publish my-app 1.4.0 dist/* --notes-file=NOTES.md
+   php sunup.php publish my-app 1.4.0 dist/* --notes-file=NOTES.md
    ```
 
 If it stops halfway, run it again.
@@ -329,10 +414,10 @@ These already have an updater. Point it at your project. The **Connect** tab sho
 
 Do this if your app installs updates by itself. Without it, anyone who breaks into your server could send their own program to all of your users. A checksum doesn't stop that, because it comes from the same server.
 
-1. On your own computer, make a key:
+1. On your own computer, [download the terminal tool](#publish-from-a-terminal) and make a key:
 
    ```sh
-   php cli/sunup.php keygen
+   php sunup.php keygen
    ```
 
 2. Keep `sunup.key` somewhere safe and back it up. Never put it on the server or in a repository.
@@ -341,10 +426,10 @@ Do this if your app installs updates by itself. Without it, anyone who breaks in
 
    ```sh
    export SUNUP_KEY=sunup.key
-   php cli/sunup.php publish my-app 1.4.0 dist/*
+   php sunup.php publish my-app 1.4.0 dist/*
    ```
 
-Files copied from GitHub aren't signed. Sign them from your own copy with `php cli/sunup.php sign my-app 1.4.0 dist/*`.
+Files copied from GitHub aren't signed. Sign them from your own copy with `php sunup.php sign my-app 1.4.0 dist/*`.
 
 **In your app,** check the Ed25519 `signature` in `latest.asset` against this text, with a line break after every line. Then check that the file you downloaded has the same SHA-256.
 
@@ -380,6 +465,8 @@ Use the public key built into your app, not one it downloads. Refuse older versi
 | `SYNC_MINUTES` | No | How often to check GitHub. The default is 15. |
 | `MIRROR_LIMIT` | No | How many releases to copy from each repository. The default is 10. |
 
+To change one, open the file as root, such as with `nano /etc/sunup/sunup.env`. Save with Ctrl+O and Enter, and close with Ctrl+X.
+
 To change a domain or the tunnel's IP on Debian, run the installer again with the new one. What you leave out is kept.
 
 ## Update SunUP
@@ -392,7 +479,7 @@ The manager shows the version you have, and tells you when there's a newer one. 
 curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash
 ```
 
-**Docker.** Run the [same command](#1-set-up-your-server) you installed it with.
+**Docker.** Run the [same command](#2-install-sunup) you installed it with.
 
 Your settings, releases and files are kept.
 
@@ -423,7 +510,7 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | Problem | What to do |
 | --- | --- |
 | Your address shows a Cloudflare error | On your server, run `systemctl status sunup`. Then check that the tunnel is connected, and that its service URL starts with `http://` and ends with `:8080`. |
-| "403 Forbidden", and the tunnel is on another machine | Run the installer again with that machine's IP, as in [step 4](#2-add-a-tunnel). |
+| "403 Forbidden", and the tunnel is on another machine | Run the installer again with that machine's IP, as in [step 3](#you-already-have-a-tunnel-on-another-machine). |
 | You can't open it by its IP address any more | That's on purpose. Once it has a domain, only the tunnel can reach it. |
 | Visitors have to sign in to download | The Access application covers the whole address. Set its path to `admin`. |
 | Signing in sends you back to the sign-in page | Open the exact address in `APP_URL`, with `https://`. |
@@ -437,7 +524,11 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | The sync says GitHub answered 403 | Add a `GITHUB_TOKEN`. |
 | `curl: command not found`, or `404 Not Found` from `apt` | Run `apt update && apt install -y curl`, then the installer again. |
 | The installer says something else uses port 8080 | Give SunUP a container of its own. |
-| Docker says it isn't running, on Proxmox | On the Proxmox host, run `pct set <ID> --features nesting=1,keyctl=1` and restart the container. The Debian install doesn't need this. |
+| Docker says it isn't running, on Proxmox | On the Proxmox host, run `pct set <ID> --features nesting=1,keyctl=1` and restart the container. |
+| On Proxmox, the container's console stays black, or services don't start | Select the container, then **Options**, then **Features**. Tick **Nesting** and restart it. |
+| `sudo: command not found` when you add the tunnel | Run `apt install -y sudo`, then the command again. |
+| The emailed code never arrives | Cloudflare only sends it to an address your policy allows. Check the email address in the policy. |
+| It worked, then stopped after a restart | Check that the container is running, and that **Start at boot** is on. Its IP also has to be the one in your tunnel. |
 
 ## Work on it locally
 
