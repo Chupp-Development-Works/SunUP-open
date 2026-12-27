@@ -40,6 +40,9 @@ main() {
   local site="" files="" proxy_ip="" arg
   for arg in "$@"; do
     arg=${arg#http://}; arg=${arg#https://}; arg=${arg%/}
+    if [[ $arg =~ (^|\.)example\.(com|net|org)$ ]]; then
+      fail "$arg is the example from the instructions. Put your own domain there and run it again."
+    fi
     if [[ $arg =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
       proxy_ip=$arg
     elif [[ $arg =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then

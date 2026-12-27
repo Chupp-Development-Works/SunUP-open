@@ -87,7 +87,7 @@ The address you entered, without the `/24`, is your **SunUP IP**. You may need i
 
 ### 2. Install SunUP
 
-In the container, run these two lines as root. Put your own two addresses in the second one:
+In the container, run these two lines as root. **Before you run the second one, change `example.com` to your own domain, in both places:**
 
 ```sh
 apt update && apt install -y curl sudo
@@ -513,6 +513,7 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | "403 Forbidden", and the tunnel is on another machine | Run the installer again with that machine's IP, as in [step 3](#you-already-have-a-tunnel-on-another-machine). |
 | You can't open it by its IP address any more | That's on purpose. Once it has a domain, only the tunnel can reach it. |
 | Visitors have to sign in to download | The Access application covers the whole address. Set its path to `admin`. |
+| The manager sends you to `downloads.example.com` | SunUP has the example address saved. Run the second line of [step 2](#2-install-sunup) again with your own two addresses. Your password and files are kept. |
 | Signing in sends you back to the sign-in page | Open the exact address in `APP_URL`, with `https://`. |
 | "Admin sign-in is off" | `ADMIN_PASSWORD` is missing or shorter than 12 characters. |
 | "Too many attempts" when you've only tried once | SunUP sees every visitor as your proxy. Set `TRUSTED_IP_HEADER`. |

@@ -28,6 +28,9 @@ address() {
     case $ADDRESS in http://* | https://*) ;; *) ADDRESS=https://$ADDRESS ;; esac
     printf '%s' "$ADDRESS" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$' ||
         stop "\"$1\" is not a web address. Use something like downloads.example.com, with no path after it."
+    case $ADDRESS in
+        *.example.com | *.example.net | *.example.org) stop "$1 is the example from the instructions. Use your own domain." ;;
+    esac
 }
 
 set_env() {
