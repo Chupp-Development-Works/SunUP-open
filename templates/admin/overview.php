@@ -1,9 +1,9 @@
 <?php
-$firstUrl = $firstProject ? "/admin/projects/$firstProject" : '/admin/projects';
+$firstUrl = $firstProject ? "/manage/projects/$firstProject" : '/manage/projects';
 $steps = [
     [$facts['projects'] > 0, 'Add a project', 'One for each app you want people to download.', '<button type="button" class="primary" data-open="add-project">Add project</button>'],
     [$hasRelease, 'Publish a release', $facts['projects'] ? 'Upload the files here, or copy them from GitHub under Settings.' : 'Upload the files here, or let SunUP copy them from GitHub.', $facts['projects'] ? "<a class=\"button\" href=\"$firstUrl\">Open project</a>" : ''],
-    [Look::isCustom(), 'Choose how your page looks', 'Pick a theme, then add your name, logo and color.', '<a class="button" href="/admin/look">Open Look</a>'],
+    [Look::isCustom(), 'Choose how your page looks', 'Pick a theme, then add your name, logo and color.', '<a class="button" href="/manage/look">Open Look</a>'],
 ];
 $done = count(array_filter(array_column($steps, 0)));
 $recent = array_sum($days);
@@ -11,7 +11,7 @@ $most = max(array_column($platforms, 'n') ?: [1]);
 ?>
 <div class="top"><h1>Overview</h1></div>
 <?php foreach ($syncProblems as $p): ?>
-<p class="flash error">GitHub sync for <a href="/admin/projects/<?= e($p['slug']) ?>/settings"><?= e($p['name']) ?></a>: <?= e($p['last_sync_result']) ?></p>
+<p class="flash error">GitHub sync for <a href="/manage/projects/<?= e($p['slug']) ?>/settings"><?= e($p['name']) ?></a>: <?= e($p['last_sync_result']) ?></p>
 <?php endforeach ?>
 <div class="card facts">
   <div><strong><?= number_format($facts['projects']) ?></strong><span class="soft">Projects</span></div>
@@ -44,13 +44,13 @@ $most = max(array_column($platforms, 'n') ?: [1]);
 <?php endif ?>
 <?php if ($releases): ?>
   <div class="card">
-    <header><h2>Latest releases</h2><a href="/admin/projects">All projects</a></header>
+    <header><h2>Latest releases</h2><a href="/manage/projects">All projects</a></header>
     <div class="panel"><table>
       <thead><tr><th>Release</th><th>Status</th><th class="num">Downloads</th><th>Published</th></tr></thead>
       <tbody>
 <?php foreach ($releases as $r): ?>
       <tr>
-        <td><a href="/admin/projects/<?= e($r['slug']) ?>/releases/<?= e(rawurlencode($r['version'])) ?>"><?= e($r['name']) ?> <?= e($r['version']) ?></a></td>
+        <td><a href="/manage/projects/<?= e($r['slug']) ?>/releases/<?= e(rawurlencode($r['version'])) ?>"><?= e($r['name']) ?> <?= e($r['version']) ?></a></td>
         <td><?= Admin::state($r) ?></td>
         <td class="num"><?= number_format((int) $r['downloads']) ?></td>
         <td><?= human_date($r['published_at']) ?></td>

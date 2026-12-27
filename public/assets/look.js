@@ -17,7 +17,7 @@ const remembered = () => { try { return localStorage.getItem('live-view'); } cat
 // fitFrame() is in admin.js, which every manager page loads first.
 const fit = () => fitFrame(stage, width);
 
-const pageUrl = () => `/admin/look/preview?page=${encodeURIComponent(page.value)}`;
+const pageUrl = () => `/manage/look/preview?page=${encodeURIComponent(page.value)}`;
 function show(open) {
   live.hidden = !open;
   toggle.hidden = open;
@@ -46,7 +46,7 @@ function preview() {
   waiting = setTimeout(async () => {
     const mine = ++latest;
     try {
-      const res = await fetch('/admin/look/preview', { method: 'POST', body: new FormData(form) });
+      const res = await fetch('/manage/look/preview', { method: 'POST', body: new FormData(form) });
       const answer = await res.json();
       if (mine !== latest) return;
       problem.textContent = answer.problem;

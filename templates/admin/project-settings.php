@@ -8,7 +8,7 @@
   <fieldset class="card pad"><legend>Its page</legend>
     <label class="check"><input type="checkbox" name="listed" value="1"<?= $project['listed'] ? ' checked' : '' ?>> Show on the front page</label>
     <label class="check"><input type="checkbox" name="own_accent" value="1"<?= $project['accent'] !== '' ? ' checked' : '' ?>> Use its own color</label>
-    <label>Color <input name="accent" type="color" data-turns-on="own_accent" value="<?= e(Look::buttonColor($project)) ?>"><span class="hint">Otherwise it gets the color from the <a href="/admin/look">Look</a> tab.</span></label>
+    <label>Color <input name="accent" type="color" data-turns-on="own_accent" value="<?= e(Look::buttonColor($project)) ?>"><span class="hint">Otherwise it gets the color from the <a href="/manage/look">Look</a> tab.</span></label>
   </fieldset>
   <fieldset class="card pad"><legend>Copy releases from GitHub</legend>
     <label>Repository <input name="github_repo" value="<?= e($project['github_repo']) ?>" placeholder="your-name/your-app"><span class="hint">New releases are copied here by themselves. Pre-releases go to Beta.</span></label>

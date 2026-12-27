@@ -106,7 +106,9 @@ check('limited token: other project', http('POST', '/api/v1/projects/app/release
 check('limited token: buckets', http('POST', '/api/v1/buckets/web/files', ['upload_id' => 'x'], $lim)['status'] === 403);
 check('limited token: own project', http('POST', '/api/v1/projects/other/releases', ['version' => '9.0.0'], $lim)['status'] === 201);
 check('publishing without files is refused', http('PATCH', '/api/v1/projects/other/releases/9.0.0', ['status' => 'live'], $lim)['status'] === 409);
-check('admin needs sign-in', http('GET', '/admin')['headers']['location'] === "$url/admin/login");
+$r = http('GET', '/admin/projects/app?channel=beta');
+check('the old address leads to the new one', $r['status'] === 307 && $r['headers']['location'] === "$url/manage/projects/app?channel=beta" && http('GET', '/admin')['headers']['location'] === "$url/manage" && str_starts_with(http('GET', '/admin//evil.example')['headers']['location'], "$url/manage/"));
+check('admin needs sign-in', http('GET', '/manage')['headers']['location'] === "$url/manage/login");
 
 // Publish with a file larger than one chunk
 $big = random_bytes(17 * 1024 * 1024 + 123);
@@ -264,41 +266,41 @@ $r = cli(['sign', 'mirror', '1.0.0', $make('app-setup-x64.exe', 'windows build')
 check('sign a mirrored file', $r[0] === 0, $r);
 
 // Admin over HTTP
-check('wrong password', http('POST', '/admin/login', ['password' => 'nope'], [], false)['status'] === 403);
-check('cross-site sign-in refused', http('POST', '/admin/login', ['password' => 'correct horse battery'], ['Sec-Fetch-Site: cross-site'], false)['status'] === 403);
-$login = http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false);
+check('wrong password', http('POST', '/manage/login', ['password' => 'nope'], [], false)['status'] === 403);
+check('cross-site sign-in refused', http('POST', '/manage/login', ['password' => 'correct horse battery'], ['Sec-Fetch-Site: cross-site'], false)['status'] === 403);
+$login = http('POST', '/manage/login', ['password' => 'correct horse battery'], [], false);
 $cookie = ['Cookie: ' . explode(';', $login['headers']['set-cookie'] ?? '')[0]];
 check('sign in', $login['status'] === 303 && preg_match('/HttpOnly/i', $login['headers']['set-cookie']) === 1, $login['headers']);
-foreach (['/admin', '/admin/update', '/admin/projects', '/admin/projects/app', '/admin/projects/app/installs', '/admin/projects/app/connect', '/admin/projects/app/settings', '/admin/projects/app/releases/1.4.0', '/admin/projects/other/releases/9.0.0', '/admin/projects/mirror', '/admin/buckets', '/admin/buckets/web', '/admin/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
+foreach (['/manage', '/manage/update', '/manage/projects', '/manage/projects/app', '/manage/projects/app/installs', '/manage/projects/app/connect', '/manage/projects/app/settings', '/manage/projects/app/releases/1.4.0', '/manage/projects/other/releases/9.0.0', '/manage/projects/mirror', '/manage/buckets', '/manage/buckets/web', '/manage/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
     $r = http('GET', $page, null, $cookie);
     check("page $page", $r['status'] === 200, $r['status']);
 }
-preg_match('/data-csrf="([a-f0-9]+)"/', http('GET', '/admin', null, $cookie)['body'], $m);
+preg_match('/data-csrf="([a-f0-9]+)"/', http('GET', '/manage', null, $cookie)['body'], $m);
 $csrf = $m[1] ?? '';
-check('csrf required on forms', http('POST', '/admin/projects/new', ['slug' => 'x', 'name' => 'x'], $cookie, false)['status'] === 403);
+check('csrf required on forms', http('POST', '/manage/projects/new', ['slug' => 'x', 'name' => 'x'], $cookie, false)['status'] === 403);
 check('csrf required on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], $cookie)['status'] === 403);
 check('csrf accepted on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 201);
-$form = fn (string $path, array $f, string $from = '/admin/projects') => http('POST', $path, $f + ['csrf' => $csrf], [...$cookie, "Referer: $url$from"], false)['headers']['location'] ?? '';
-check('add project', $form('/admin/projects/new', ['slug' => 'made', 'name' => '<b>Made</b>']) === "$url/admin/projects/made");
+$form = fn (string $path, array $f, string $from = '/manage/projects') => http('POST', $path, $f + ['csrf' => $csrf], [...$cookie, "Referer: $url$from"], false)['headers']['location'] ?? '';
+check('add project', $form('/manage/projects/new', ['slug' => 'made', 'name' => '<b>Made</b>']) === "$url/manage/projects/made");
 check('names are escaped', str_contains(http('GET', '/made')['body'], '&lt;b&gt;Made') && !str_contains(http('GET', '/made')['body'], '<b>Made'));
-check('reserved address', $form('/admin/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/admin/projects");
-$form('/admin/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
+check('reserved address', $form('/manage/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/manage/projects");
+$form('/manage/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
 check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '');
-$form('/admin/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
+$form('/manage/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
 check('settings saved', Releases::project('made')['github_repo'] === 'a/b' && Releases::project('made')['accent'] === '');
-$form('/admin/projects/made/settings', ['name' => 'Made', 'own_accent' => '1', 'accent' => '#FF8800', 'listed' => '1']);
+$form('/manage/projects/made/settings', ['name' => 'Made', 'own_accent' => '1', 'accent' => '#FF8800', 'listed' => '1']);
 check('a project can have its own color', Releases::project('made')['accent'] === '#ff8800' && str_contains(http('GET', '/made')['body'], ':root{--accent:#ff8800;--on-accent:#111111}'));
-check('delete needs the name', $form('/admin/projects/made/delete', ['confirm' => 'no'], '/admin/projects/made') === "$url/admin/projects/made" && Releases::project('made')['slug'] === 'made');
-$form('/admin/projects/made/delete', ['confirm' => 'made']);
+check('delete needs the name', $form('/manage/projects/made/delete', ['confirm' => 'no'], '/manage/projects/made') === "$url/manage/projects/made" && Releases::project('made')['slug'] === 'made');
+$form('/manage/projects/made/delete', ['confirm' => 'made']);
 check('project deleted', !Db::value("SELECT 1 FROM projects WHERE slug = 'made'"));
-$form('/admin/projects/app/releases/1.0.0/delete', ['confirm' => '1.0.0']);
+$form('/manage/projects/app/releases/1.0.0/delete', ['confirm' => '1.0.0']);
 clearstatcache();
 check('release deleted with its blob', http('GET', $dl)['status'] === 404 && !is_file(Storage::blobPath(hash('sha256', $big))));
-check('errors return to the form, never to another site', $form('/admin/projects/new', ['slug' => 'admin'], '@evil.example/x') === "$url/admin");
+check('errors return to the form, never to another site', $form('/manage/projects/new', ['slug' => 'admin'], '@evil.example/x') === "$url/manage");
 $log = array_column(Activity::latest(), 'who', 'what');
 check('activity names who did it', ($log['Pulled App 1.1.0'] ?? '') === 'test' && ($log['Published Mirror 1.0.0'] ?? '') === 'GitHub mirror' && ($log['Deleted the project Made'] ?? '') === 'Manager' && isset($log['Published App 1.1.0 to 30%'], $log['Set App 1.1.0 to 60%'], $log['Added web/copy.svg']), $log);
-check('update check', $form('/admin/update', []) === "$url/admin/update" && Updates::newer() === '99.0.0' && str_contains(http('GET', '/admin', null, $cookie)['body'], 'Update to <span>99.0.0</span>'));
-check('open pages can ask for the new version', http('GET', '/admin/update/newer', null, $cookie)['json'] === ['version' => '99.0.0'] && http('GET', '/admin/update/newer')['status'] === 303);
+check('update check', $form('/manage/update', []) === "$url/manage/update" && Updates::newer() === '99.0.0' && str_contains(http('GET', '/manage', null, $cookie)['body'], 'Update to <span>99.0.0</span>'));
+check('open pages can ask for the new version', http('GET', '/manage/update/newer', null, $cookie)['json'] === ['version' => '99.0.0'] && http('GET', '/manage/update/newer')['status'] === 303);
 Meta::set('latest_version', '');
 Meta::set('latest_tried_at', gmdate('Y-m-d\TH:i:s\Z', time() - 540));
 Updates::checkWhenDue();
@@ -318,44 +320,44 @@ http('GET', $file, null, ['Range: bytes=5-']);
 $after = Downloads::perDay();
 check('downloads count by day', count($after) === 30 && array_key_last($after) === gmdate('Y-m-d') && end($after) === end($before) + 1 && array_sum(Downloads::perDay($appId)) === $perApp + 1, [end($before), end($after)]);
 Db::insert('download_days', ['project_id' => $appId, 'day' => gmdate('Y-m-d', time() - 86400 * 40), 'n' => 500]);
-check('older days stay out of the chart', Downloads::perDay() === $after && str_contains(http('GET', '/admin', null, $cookie)['body'], 'class="mark"'));
+check('older days stay out of the chart', Downloads::perDay() === $after && str_contains(http('GET', '/manage', null, $cookie)['body'], 'class="mark"'));
 preg_match('/class="ticks"[^>]*><span>([\d,]+)</', Admin::chart(['2026-01-01' => 0, '2026-01-02' => 64]), $m);
 check('chart tops out at a round number', $m[1] === '80');
 
 // The Look tab
-$look = fn (array $f) => $form('/admin/look', $f + ['theme' => 'split', 'name' => 'Shop <b>', 'accent' => '#ffcc33', 'visitor_themes' => '1'], '/admin/look');
+$look = fn (array $f) => $form('/manage/look', $f + ['theme' => 'split', 'name' => 'Shop <b>', 'accent' => '#ffcc33', 'visitor_themes' => '1'], '/manage/look');
 $upload = function (string $path, string $file, array $f) use ($csrf, $cookie, $url): array {
-    return http('POST', $path, $f + ['csrf' => $csrf, 'theme' => 'split', 'name' => 'Shop <b>', 'logo' => new CURLFile($file, 'image/png', 'logo.png')], [...$cookie, "Referer: $url/admin/look"], false);
+    return http('POST', $path, $f + ['csrf' => $csrf, 'theme' => 'split', 'name' => 'Shop <b>', 'logo' => new CURLFile($file, 'image/png', 'logo.png')], [...$cookie, "Referer: $url/manage/look"], false);
 };
-check('page look', http('GET', '/admin/look', null, $cookie)['status'] === 200);
+check('page look', http('GET', '/manage/look', null, $cookie)['status'] === 200);
 $look(['use_accent' => '1', 'description' => 'Ours & yours', 'home' => 'https://www.shop.example/x', 'footer' => '<i>Bye</i>', 'manage_link' => '1', 'css' => '.box { color: red }']);
 $home = http('GET', '/');
-check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], 'href="/admin"') && str_contains($home['body'], '/theme-split.css') && str_contains($home['body'], '--accent:#ffcc33;--on-accent:#111111}.box { color: red }</style>'));
+check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], 'href="/manage"') && str_contains($home['body'], '/theme-split.css') && str_contains($home['body'], '--accent:#ffcc33;--on-accent:#111111}.box { color: red }</style>'));
 check('the credit always shows', str_contains($home['body'], 'Powered by SunUP') && str_contains(http('GET', '/app')['body'], 'Powered by SunUP'));
 check('the button on other websites follows', preg_match('/^#[0-9a-f]{6}$/D', http('GET', '/api/v1/projects/mirror')['json']['project']['accent'] ?? '') === 1 && Look::buttonColor(['accent' => '']) === '#ffcc33' && Look::buttonColor(['accent' => '#123456']) === '#123456');
 foreach (['no such theme' => ['theme' => '../style'], 'no name' => ['name' => ''], 'a script as the website' => ['home' => 'javascript:alert(1)'], 'a color that is not one' => ['use_accent' => '1', 'accent' => 'red;}'], 'CSS that ends the style tag' => ['css' => 'a{}</STYLE><script>'], 'too much CSS' => ['css' => str_repeat('a', 20001)]] as $what => $bad) {
     $look($bad);
     check("look refuses $what", Look::saved()['theme'] === 'split' && Look::saved()['name'] === 'Shop <b>' && Look::saved()['home'] === 'https://www.shop.example/x' && Look::saved()['accent'] === '#ffcc33' && Look::saved()['css'] === '.box { color: red }');
 }
-check('a refused form keeps what was typed', str_contains(http('GET', '/admin/look', null, $cookie)['body'], str_repeat('a', 20001)) && !str_contains(http('GET', '/admin/look', null, $cookie)['body'], str_repeat('a', 20001)));
+check('a refused form keeps what was typed', str_contains(http('GET', '/manage/look', null, $cookie)['body'], str_repeat('a', 20001)) && !str_contains(http('GET', '/manage/look', null, $cookie)['body'], str_repeat('a', 20001)));
 $png = "$dir/logo.png";
 file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
-$r = $upload('/admin/look/preview', $png, ['name' => 'Not yet']);
-$seen = http('GET', '/admin/look/preview?page=app', null, $cookie);
+$r = $upload('/manage/look/preview', $png, ['name' => 'Not yet']);
+$seen = http('GET', '/manage/look/preview?page=app', null, $cookie);
 check('live view shows changes before they are saved', $r['json'] === ['problem' => ''] && str_contains($seen['body'], 'Not yet') && str_contains($seen['body'], 'src="data:image/png;base64,') && str_contains($seen['headers']['content-security-policy'], "frame-ancestors 'self'"));
-check('visitors do not see them', !str_contains(http('GET', '/app')['body'], 'Not yet') && str_contains(http('GET', '/app')['headers']['content-security-policy'], "frame-ancestors 'none'") && http('GET', '/admin/look/preview')['status'] === 303);
-check('live view names a problem', http('POST', '/admin/look/preview', ['csrf' => $csrf, 'theme' => 'split'], $cookie, false)['json'] === ['problem' => 'Enter a name.']);
-check('live view has an example', str_contains(http('GET', '/admin/look/preview?page=_example', null, $cookie)['body'], 'Example app'));
-$upload('/admin/look', $png, ['visitor_themes' => '1']);
+check('visitors do not see them', !str_contains(http('GET', '/app')['body'], 'Not yet') && str_contains(http('GET', '/app')['headers']['content-security-policy'], "frame-ancestors 'none'") && http('GET', '/manage/look/preview')['status'] === 303);
+check('live view names a problem', http('POST', '/manage/look/preview', ['csrf' => $csrf, 'theme' => 'split'], $cookie, false)['json'] === ['problem' => 'Enter a name.']);
+check('live view has an example', str_contains(http('GET', '/manage/look/preview?page=_example', null, $cookie)['body'], 'Example app'));
+$upload('/manage/look', $png, ['visitor_themes' => '1']);
 $logo = http('GET', '/_logo');
 check('logo saved', $logo['headers']['content-type'] === 'image/png' && $logo['body'] === file_get_contents($png) && str_contains(http('GET', '/')['body'], '/_logo?v='));
 file_put_contents("$dir/fake.png", '<html><script>alert(1)</script>');
-$upload('/admin/look', "$dir/fake.png", []);
+$upload('/manage/look', "$dir/fake.png", []);
 file_put_contents("$dir/huge.png", file_get_contents($png) . str_repeat('x', 200 * 1024));
-$upload('/admin/look', "$dir/huge.png", []);
+$upload('/manage/look', "$dir/huge.png", []);
 check('bad logos refused', http('GET', '/_logo')['body'] === file_get_contents($png));
 file_put_contents("$dir/logo.svg", '<?xml version="1.0"?><!-- hi --><svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-$upload('/admin/look', "$dir/logo.svg", ['visitor_themes' => '1']);
+$upload('/manage/look', "$dir/logo.svg", ['visitor_themes' => '1']);
 $logo = http('GET', '/_logo');
 check('an SVG logo cannot run scripts', $logo['headers']['content-type'] === 'image/svg+xml' && str_contains($logo['headers']['content-security-policy'], "default-src 'none'") && str_contains($logo['headers']['content-security-policy'], 'sandbox'));
 $look(['remove_logo' => '1']);
@@ -383,7 +385,7 @@ if (!$external) {
     $r = http('GET', "$files/");
     check('the files address by itself leads to the download pages', $r['status'] === 302 && $r['headers']['location'] === "$url/", $r['headers']);
     check('it still serves files', http('GET', $files . $file)['status'] === 200 && http('GET', "$files/healthz")['json'] === ['ok' => true]);
-    $r = http('GET', "$files/admin");
+    $r = http('GET', "$files/manage");
     check('but no pages, and never the manager', $r['status'] === 404 && str_contains($r['body'], "href=\"$url/\"") && http('GET', "$files/app")['status'] === 404 && http('GET', "$files/api/v1/projects/app")['status'] === 404);
 }
 // Cloudflare Access as the only sign-in
@@ -399,18 +401,18 @@ $jwt = function (array $claims = [], array $head = [], $key = null) use ($rsa, $
 };
 $cf = fn (string $token) => ["Cf-Access-Jwt-Assertion: $token"];
 $sess = fn (array $r) => 'Cookie: ' . explode(';', $r['headers']['set-cookie'] ?? '')[0];
-check('no Cloudflare, no offer', !str_contains(http('GET', '/admin/login')['body'], 'only_cloudflare'));
-check('Cloudflare alone does not skip the password while off', http('GET', '/admin', null, $cf($jwt()))['headers']['location'] === "$url/admin/login");
-check('offer names the visitor', str_contains(http('GET', '/admin/login', null, $cf($jwt()))['body'], 'me@example.com'));
-check('wrong password switches nothing', http('POST', '/admin/login', ['password' => 'nope', 'only_cloudflare' => '1'], $cf($jwt()), false)['status'] === 403 && !CloudflareAccess::isOn());
-http('POST', '/admin/login', ['password' => 'correct horse battery', 'only_cloudflare' => '1'], $cf($jwt()), false);
+check('no Cloudflare, no offer', !str_contains(http('GET', '/manage/login')['body'], 'only_cloudflare'));
+check('Cloudflare alone does not skip the password while off', http('GET', '/manage', null, $cf($jwt()))['headers']['location'] === "$url/manage/login");
+check('offer names the visitor', str_contains(http('GET', '/manage/login', null, $cf($jwt()))['body'], 'me@example.com'));
+check('wrong password switches nothing', http('POST', '/manage/login', ['password' => 'nope', 'only_cloudflare' => '1'], $cf($jwt()), false)['status'] === 403 && !CloudflareAccess::isOn());
+http('POST', '/manage/login', ['password' => 'correct horse battery', 'only_cloudflare' => '1'], $cf($jwt()), false);
 check('switched on', CloudflareAccess::isOn());
-$r = http('GET', '/admin', null, $cf($jwt()));
+$r = http('GET', '/manage', null, $cf($jwt()));
 check('no password any more', $r['status'] === 200 && str_contains($r['body'], 'Signed in with Cloudflare') && str_contains($r['body'], 'me@example.com'), $r['status']);
-check('sign-in page is skipped', http('GET', '/admin/login', null, $cf($jwt()))['headers']['location'] === "$url/admin");
-check('cookie works too', http('GET', '/admin', null, ['Cookie: CF_Authorization=' . $jwt()])['status'] === 200);
-check('old password session is out', http('GET', '/admin', null, $cookie)['status'] === 403 && http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 401);
-check('password is not accepted', http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false)['status'] === 403);
+check('sign-in page is skipped', http('GET', '/manage/login', null, $cf($jwt()))['headers']['location'] === "$url/manage");
+check('cookie works too', http('GET', '/manage', null, ['Cookie: CF_Authorization=' . $jwt()])['status'] === 200);
+check('old password session is out', http('GET', '/manage', null, $cookie)['status'] === 403 && http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 401);
+check('password is not accepted', http('POST', '/manage/login', ['password' => 'correct horse battery'], [], false)['status'] === 403);
 foreach ([
     'nothing' => '', 'garbage' => 'a.b.c', 'expired' => $jwt(['exp' => time() - 1]), 'not valid yet' => $jwt(['nbf' => time() + 600]),
     'another application' => $jwt(['aud' => ['other-aud']]), 'another team' => $jwt(['iss' => 'https://evil.cloudflareaccess.com']),
@@ -425,28 +427,28 @@ foreach ([
         return "$h." . $b64(str_replace('me@example.com', 'you@example.com', base64_decode(strtr($c, '-_', '+/')))) . ".$sig";
     })(),
 ] as $why => $token) {
-    check("refused: $why", http('GET', '/admin', null, $token === '' ? [] : $cf($token))['status'] === 403);
+    check("refused: $why", http('GET', '/manage', null, $token === '' ? [] : $cf($token))['status'] === 403);
 }
-$r = http('GET', '/admin', null, $cf($jwt(['exp' => time() + 3])));
+$r = http('GET', '/manage', null, $cf($jwt(['exp' => time() + 3])));
 preg_match('/data-csrf="([a-f0-9]+)"/', $r['body'], $m);
 $api = fn () => http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [$sess($r), "X-CSRF: {$m[1]}"])['status'];
 check('uploads work in the same session', $api() === 201);
 sleep(4);
 check('and end with the Cloudflare sign-in', $api() === 401);
 $token = $jwt();
-$r = http('GET', '/admin/projects', null, $cf($token));
+$r = http('GET', '/manage/projects', null, $cf($token));
 preg_match('/data-csrf="([a-f0-9]+)"/', $r['body'], $m);
 $as = [$sess($r), ...$cf($token)];
-check('changes still need the form token', http('POST', '/admin/projects/new', ['slug' => 'viacf', 'name' => 'Via CF'], $as, false)['status'] === 403);
-http('POST', '/admin/projects/new', ['slug' => 'viacf', 'name' => 'Via CF', 'csrf' => $m[1]], $as, false);
+check('changes still need the form token', http('POST', '/manage/projects/new', ['slug' => 'viacf', 'name' => 'Via CF'], $as, false)['status'] === 403);
+http('POST', '/manage/projects/new', ['slug' => 'viacf', 'name' => 'Via CF', 'csrf' => $m[1]], $as, false);
 check('activity shows the email', (array_column(Activity::latest(), 'who', 'what')['Added the project Via CF'] ?? '') === 'me@example.com');
-$out = http('POST', '/admin/logout', ['csrf' => $m[1]], $as, false);
+$out = http('POST', '/manage/logout', ['csrf' => $m[1]], $as, false);
 check('signs out of Cloudflare too', $out['status'] === 200 && str_contains($out['headers']['refresh'] ?? '', '/cdn-cgi/access/logout'));
 CloudflareAccess::turnOff();
-check('back to the password', http('GET', '/admin', null, $cf($jwt()))['headers']['location'] === "$url/admin/login" && http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false)['status'] === 303);
+check('back to the password', http('GET', '/manage', null, $cf($jwt()))['headers']['location'] === "$url/manage/login" && http('POST', '/manage/login', ['password' => 'correct horse battery'], [], false)['status'] === 303);
 unlink(getenv('TEST_CERTS'));
 for ($i = 0; $i < 10; $i++) {
-    $r = http('POST', '/admin/login', ['password' => 'nope'], [], false);
+    $r = http('POST', '/manage/login', ['password' => 'nope'], [], false);
 }
 check('sign-in is rate limited', $r['status'] === 429, $r['status']);
 

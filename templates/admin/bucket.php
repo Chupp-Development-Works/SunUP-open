@@ -1,6 +1,6 @@
-<?php $base = '/admin/buckets/' . $bucket['name']; ?>
+<?php $base = '/manage/buckets/' . $bucket['name']; ?>
 <div class="top">
-  <div><a class="back" href="/admin/buckets">Files</a><h1><?= e($bucket['name']) ?></h1></div>
+  <div><a class="back" href="/manage/buckets">Files</a><h1><?= e($bucket['name']) ?></h1></div>
 </div>
 <div class="with-side">
 <div class="card">

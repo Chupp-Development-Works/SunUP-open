@@ -124,7 +124,7 @@ start
 say ""
 say "SunUP is running."
 say ""
-say "  Sign in:   $APP_URL/admin"
+say "  Sign in:   $APP_URL/manage"
 say "  Password:  $PASSWORD"
 say "  Settings:  $DIR/.env"
 if [ -n "$TRUSTED" ] || [ "$APP_URL" != "http://$IP:8080" ]; then

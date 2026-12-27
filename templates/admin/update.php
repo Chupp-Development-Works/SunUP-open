@@ -11,7 +11,7 @@
 <?php else: ?>
   <p>SunUP hasn't been able to look for a newer version yet.</p>
 <?php endif ?>
-  <form method="post" action="/admin/update" class="actions start"><?= $csrf ?>
+  <form method="post" action="/manage/update" class="actions start"><?= $csrf ?>
     <button>Check now</button>
     <span class="soft"><?= Updates::checkedAt() !== '' ? 'Last checked ' . '<time datetime="' . e(Updates::checkedAt()) . '">' . gmdate('M j, H:i', (int) strtotime(Updates::checkedAt())) . ' UTC</time>' : '' ?></span>
   </form>

@@ -150,7 +150,7 @@ main() {
   echo "  systemctl disable --now sunup   stop it for good"
   echo "  systemctl enable --now sunup    turn it back on"
   echo
-  echo "  Manager:   $app_url/admin"
+  echo "  Manager:   $app_url/manage"
   [ -z "$password" ] || echo "  Password:  $password"
   echo "  Settings:  $SETTINGS"
   echo

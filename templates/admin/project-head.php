@@ -1,7 +1,7 @@
-<?php $base = '/admin/projects/' . $project['slug']; ?>
+<?php $base = '/manage/projects/' . $project['slug']; ?>
 <div class="top">
   <div>
-    <a class="back" href="/admin/projects">Projects</a>
+    <a class="back" href="/manage/projects">Projects</a>
     <h1><?= e($project['name']) ?></h1>
     <p><a href="/<?= e($project['slug']) ?>">Open its page</a></p>
   </div>

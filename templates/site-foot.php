@@ -21,7 +21,7 @@
       </form>
     </details>
 <?php endif ?>
-<?php if ($look['manage_link']): ?>    <a href="/admin">Manage</a>
+<?php if ($look['manage_link']): ?>    <a href="/manage">Manage</a>
 <?php endif ?>
     <a href="https://github.com/Chupp-Development-Works/SunUP-open">Powered by SunUP</a>
   </div>

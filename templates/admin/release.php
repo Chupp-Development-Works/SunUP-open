@@ -1,10 +1,10 @@
 <?php
-$base = "/admin/projects/{$project['slug']}/releases/" . rawurlencode($release['version']);
+$base = "/manage/projects/{$project['slug']}/releases/" . rawurlencode($release['version']);
 $status = $release['status'];
 ?>
 <div class="top">
   <div>
-    <a class="back" href="/admin/projects/<?= e($project['slug']) ?>"><?= e($project['name']) ?></a>
+    <a class="back" href="/manage/projects/<?= e($project['slug']) ?>"><?= e($project['name']) ?></a>
     <h1><?= e($release['version']) ?></h1>
     <p><?= Admin::state($release) ?> <span class="soft"><?= match ($status) { 'draft' => 'Nobody else can see it yet.', 'yanked' => e($release['yank_message']), default => $release['rollout'] < 100 ? 'The rest stay on the version before it.' : 'Everyone can get it.' } ?></span></p>
   </div>

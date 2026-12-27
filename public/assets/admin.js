@@ -112,7 +112,7 @@ for (const chart of document.querySelectorAll('.chart')) {
 // The server looks for a new version every ten minutes. Ask it as often, so the button shows up here too.
 setInterval(async () => {
   try {
-    const { version } = await (await fetch('/admin/update/newer')).json();
+    const { version } = await (await fetch('/manage/update/newer')).json();
     const button = document.querySelector('.update');
     button.hidden = !version;
     button.querySelector('span').textContent = version || '';

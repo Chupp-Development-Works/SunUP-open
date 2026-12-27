@@ -59,7 +59,7 @@ These steps use `example.com`, so put your own domain in its place. You'll end u
 | Address | What it's for | Who gets in |
 | --- | --- | --- |
 | `downloads.example.com` | Your download pages and update checks | Anyone |
-| `downloads.example.com/admin` | The manager | Only you |
+| `downloads.example.com/manage` | The manager | Only you |
 | `files.example.com` | The files themselves, kept away from the address where you sign in | Anyone |
 
 ### 1. Make a container
@@ -181,12 +181,12 @@ This makes your Cloudflare sign-in the only one. After it, you don't need SunUP'
 1. In the Cloudflare dashboard, open **Zero Trust**. The first time, it asks for a team name, a plan and payment details. Choose the **Free** plan. It still asks for payment details, but Cloudflare says you won't be charged.
 2. Go to **Integrations**, then **Identity providers**. If **One-time PIN** isn't in your list, select **Add new identity provider**, then **One-time PIN**. It emails you a code when you sign in.
 3. Go to **Access controls**, then **Applications**. Select **Create new application**, then **Self-hosted and private**.
-4. Select **Add public hostname**. Enter `downloads` as the subdomain, choose your domain, and enter `admin` as the path. Don't leave the path empty, or everyone will have to sign in to download.
+4. Select **Add public hostname**. Enter `downloads` as the subdomain, choose your domain, and enter `manage` as the path. Don't leave the path empty, or everyone will have to sign in to download.
 5. Under **Access policies**, create a policy with the action **Allow** that includes **Emails**, and enter only your own email address.
 6. Select **Create**.
-7. Open `https://downloads.example.com/admin`. Cloudflare asks who you are, and then SunUP asks for its password one last time. Leave **From now on, only ask Cloudflare** ticked, and sign in.
+7. Open `https://downloads.example.com/manage`. Cloudflare asks who you are, and then SunUP asks for its password one last time. Leave **From now on, only ask Cloudflare** ticked, and sign in.
 
-To check it, open `https://downloads.example.com/admin/projects` in a private window. Only Cloudflare should ask who you are. Then open `https://downloads.example.com` there too. That one should open without signing in.
+To check it, open `https://downloads.example.com/manage/projects` in a private window. Only Cloudflare should ask who you are. Then open `https://downloads.example.com` there too. That one should open without signing in.
 
 Everyone your Cloudflare policy allows can now use the manager, so keep it to your own email address.
 
@@ -194,7 +194,7 @@ Your apps, the download button and the [terminal tool](#publish-from-a-terminal)
 
 ### 5. Publish something
 
-Everything here is done in the manager, at `https://downloads.example.com/admin`. If you skipped step 4, sign in with the password from step 2.
+Everything here is done in the manager, at `https://downloads.example.com/manage`. If you skipped step 4, sign in with the password from step 2.
 
 1. **Add a project.** On the **Projects** tab, select **Add project**. Enter a name and an address, such as `my-app`. Its page is then at `/my-app`.
 2. **Make it yours.** On the project's **Settings** tab, add a tagline, your website and a color.
@@ -236,7 +236,7 @@ While SunUP is off, nobody can download anything and apps can't check for update
 
 ## Manage your downloads
 
-Open `downloads.example.com/admin` and sign in.
+Open `downloads.example.com/manage` and sign in.
 
 ![The manager's Overview, with downloads per day](docs/manage.png)
 
@@ -545,6 +545,18 @@ curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/
 
 Your settings, releases and files are kept.
 
+### From a version before 0.5.0
+
+The manager moved from `/admin` to `/manage`. The old address sends you to the new one.
+
+If you use Cloudflare to [lock the manager](#4-lock-the-manager), cover the new address before you update:
+
+1. In **Zero Trust**, go to **Access controls**, then **Applications**, and open your SunUP application.
+2. Select **Add public hostname**. Enter the same subdomain and domain, with `manage` as the path.
+3. Keep the one with `admin`, and save.
+
+Add it to the application you already have. SunUP doesn't trust a new one.
+
 ## Back up
 
 On Debian, everything is in `/var/lib/sunup`, and your settings are in `/etc/sunup`.
@@ -574,14 +586,14 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | Your address shows a Cloudflare error | On your server, run `systemctl status sunup`. Then check that the tunnel is connected, and that its service URL starts with `http://` and ends with `:8080`. |
 | "403 Forbidden", and the tunnel is on another machine | Run the installer again with that machine's IP, as in [step 3](#you-already-have-a-tunnel-on-another-machine). |
 | You can't open it by its IP address any more | That's on purpose. Once it has a domain, only the tunnel can reach it. |
-| Visitors have to sign in to download | The Access application covers the whole address. Set its path to `admin`. |
+| Visitors have to sign in to download | The Access application covers the whole address. Set its path to `manage`. |
 | The manager sends you to `downloads.example.com` | SunUP has the example address saved. Run the second line of [step 2](#2-install-sunup) again with your own two addresses. Your password and files are kept. |
 | Signing in sends you back to the sign-in page | Open the exact address in `APP_URL`, with `https://`. |
 | "Admin sign-in is off" | `ADMIN_PASSWORD` is missing or shorter than 12 characters. |
 | "Too many attempts" when you've only tried once | SunUP sees every visitor as your proxy. Set `TRUSTED_IP_HEADER`. |
 | You forgot the password | It's in the [settings file](#settings). |
-| SunUP asks for a password after the Cloudflare sign-in | Enter it once more, with **From now on, only ask Cloudflare** ticked. If that isn't there, [update SunUP](#update-sunup), and check that the Access application covers `admin`. |
-| "Sign in through Cloudflare", but you can't | The Access application is gone, or was made again. [Go back to the password](#go-back-to-the-password), then switch to Cloudflare again. |
+| SunUP asks for a password after the Cloudflare sign-in | Enter it once more, with **From now on, only ask Cloudflare** ticked. If that isn't there, [update SunUP](#update-sunup), and check that the Access application covers `manage`. |
+| "Sign in through Cloudflare", but you can't | If you set it up before version 0.5.0, [add `manage` to it](#from-a-version-before-050). Otherwise the Access application is gone, or was made again. [Go back to the password](#go-back-to-the-password), then switch to Cloudflare again. |
 | A release isn't on the download page | It may be a draft, on another channel, or at less than 100% rollout. |
 | An app isn't offered an update | The release needs a file for its `os` and `arch`. Check its channel and rollout too. |
 | "This project only accepts signed files" | Publish from a terminal with `SUNUP_KEY` set, or clear the public signing key in the project's settings. |

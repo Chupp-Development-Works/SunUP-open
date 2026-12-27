@@ -41,7 +41,7 @@ final class Auth
 
     /**
      * Signs in someone Cloudflare has already checked. The session is needed because Access only
-     * covers /admin, and uploads go to /api. It ends when the Cloudflare sign-in does.
+     * covers /manage, and uploads go to /api. It ends when the Cloudflare sign-in does.
      */
     public static function continueAs(array $visitor): void
     {

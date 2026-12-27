@@ -13,7 +13,7 @@ $parts = [
   <div><h1>Look</h1><p class="soft">Visitors see your changes after you save.</p></div>
   <button type="button" id="live-toggle" aria-controls="live" aria-expanded="false" hidden>Live view</button>
 </div>
-<form method="post" action="/admin/look" enctype="multipart/form-data" id="look" class="modules"><?= $csrf ?>
+<form method="post" action="/manage/look" enctype="multipart/form-data" id="look" class="modules"><?= $csrf ?>
   <fieldset class="card pad wide"><legend>Theme</legend>
     <div class="themes">
 <?php foreach (Look::THEMES as $theme => $about): ?>

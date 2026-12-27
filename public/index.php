@@ -34,6 +34,11 @@ try {
         Api::handle($method, array_slice($parts, 2));
     }
     if (($parts[0] ?? '') === 'admin') {
+        // The manager's address before 0.5.0. 307 keeps a form that was open during the update.
+        $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+        redirect(app_url(implode('/', ['/manage', ...array_map('rawurlencode', array_slice($parts, 1))]) . ($query === '' ? '' : "?$query")), 307);
+    }
+    if (($parts[0] ?? '') === 'manage') {
         Admin::handle($method, array_slice($parts, 1));
     }
     if ($parts === ['_settings'] && $method === 'POST') {

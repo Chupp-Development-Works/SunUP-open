@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 final class Admin
 {
-    /** @param string[] $p path segments after /admin/ */
+    /** @param string[] $p path segments after /manage/ */
     public static function handle(string $method, array $p): never
     {
         header('Cache-Control: no-store');
@@ -14,12 +14,12 @@ final class Admin
             }
             Auth::continueAs($visitor);
             if ($p === ['login']) {
-                redirect(app_url('/admin'));
+                redirect(app_url('/manage'));
             }
         } elseif ($p === ['login']) {
             self::login($method, $visitor);
         } elseif (!Auth::isAdmin()) {
-            redirect(app_url('/admin/login'));
+            redirect(app_url('/manage/login'));
         }
         Activity::$who = $_SESSION['who'] ?? 'Manager';
         if ($method === 'POST') {
@@ -49,7 +49,7 @@ final class Admin
                 if ($visitor && input($_POST, 'only_cloudflare') === '1') {
                     self::trustCloudflare($visitor);
                 }
-                redirect(app_url('/admin'));
+                redirect(app_url('/manage'));
             } catch (HttpError $e) {
                 [$error, $status] = [$e->getMessage(), $e->status];
             }
@@ -68,7 +68,7 @@ final class Admin
     private static function cameFrom(): string
     {
         $path = (string) parse_url($_SERVER['HTTP_REFERER'] ?? '', PHP_URL_PATH);
-        return preg_match('#^/admin(/[A-Za-z0-9%._+-]+)*$#D', $path) ? $path : '/admin';
+        return preg_match('#^/manage(/[A-Za-z0-9%._+-]+)*$#D', $path) ? $path : '/manage';
     }
 
     /** A release's status, as colored text. */
@@ -237,7 +237,7 @@ final class Admin
                     header('Refresh: 0; url=/cdn-cgi/access/logout');
                     Site::render('admin/signed-out', ['title' => 'Signing out']);
                 }
-                return '/admin/login';
+                return '/manage/login';
             case 'sign-in':
                 if (input($_POST, 'with') === 'cloudflare') {
                     self::trustCloudflare(CloudflareAccess::visitor() ?? throw new HttpError(409, 'This visit did not come through Cloudflare Access, so nothing was changed.'));
@@ -247,7 +247,7 @@ final class Admin
                     CloudflareAccess::turnOff();
                     Activity::add('Went back to signing in with the password');
                 }
-                return '/admin';
+                return '/manage';
             case 'projects':
                 return ($p[1] ?? '') === 'new' ? self::createProject() : self::postProject(Releases::project($p[1] ?? ''), array_slice($p, 2));
             case 'buckets':
@@ -256,7 +256,7 @@ final class Admin
                 return self::postLook(array_slice($p, 1));
             case 'update':
                 Updates::check() ? self::flash('Checked just now.') : self::flash("GitHub didn't answer. Try again later.", 'error');
-                return '/admin/update';
+                return '/manage/update';
             case 'tokens':
                 if (($p[1] ?? '') === 'new') {
                     $projectId = (int) input($_POST, 'project_id');
@@ -275,7 +275,7 @@ final class Admin
                     Db::run('DELETE FROM tokens WHERE id = ?', [$id]);
                     self::flash('Token revoked.');
                 }
-                return '/admin/tokens';
+                return '/manage/tokens';
         }
         throw new HttpError(404, 'Unknown action.');
     }
@@ -299,13 +299,13 @@ final class Admin
             throw $e;
         }
         self::flash('Saved. Visitors see it now.');
-        return '/admin/look';
+        return '/manage/look';
     }
 
     private static function createProject(): string
     {
         $slug = strtolower(input($_POST, 'slug'));
-        if (!valid_slug($slug) || in_array($slug, ['admin', 'api', 'dl', 'cdn', 'feeds', 'assets', 'healthz'], true)) {
+        if (!valid_slug($slug) || in_array($slug, ['manage', 'admin', 'api', 'dl', 'cdn', 'feeds', 'assets', 'healthz'], true)) {
             throw new HttpError(422, 'The address can use a-z, 0-9 and dashes, and can\'t be a reserved word.');
         }
         if (Db::one('SELECT 1 FROM projects WHERE slug = ?', [$slug])) {
@@ -313,12 +313,12 @@ final class Admin
         }
         Db::insert('projects', ['slug' => $slug, 'name' => mb_substr(input($_POST, 'name') ?: $slug, 0, 80), 'accent' => '', 'created_at' => now()]);
         Activity::add('Added the project ' . (input($_POST, 'name') ?: $slug));
-        return "/admin/projects/$slug";
+        return "/manage/projects/$slug";
     }
 
     private static function postProject(array $project, array $p): string
     {
-        $home = "/admin/projects/{$project['slug']}";
+        $home = "/manage/projects/{$project['slug']}";
         if ($p === ['settings']) {
             self::saveProject($project);
             Activity::add("Changed the settings of {$project['name']}");
@@ -334,7 +334,7 @@ final class Admin
             self::confirm($project['slug']);
             Releases::deleteProject($project);
             self::flash("{$project['name']} was deleted.");
-            return '/admin/projects';
+            return '/manage/projects';
         }
         if ($p === ['releases', 'new']) {
             $r = Releases::create($project, Releases::version(input($_POST, 'version')), Releases::channel(input($_POST, 'channel', 'stable')), '');
@@ -422,10 +422,10 @@ final class Admin
             }
             Db::insert('buckets', ['name' => $name, 'created_at' => now()]);
             Activity::add("Added the bucket $name");
-            return "/admin/buckets/$name";
+            return "/manage/buckets/$name";
         }
         $bucket = Buckets::find($p[0] ?? '');
-        $page = "/admin/buckets/{$bucket['name']}";
+        $page = "/manage/buckets/{$bucket['name']}";
         switch ($p[1] ?? '') {
             case '':
                 Db::run('UPDATE buckets SET max_age = ? WHERE id = ?', [max(0, min(31536000, (int) input($_POST, 'max_age'))), $bucket['id']]);
@@ -439,7 +439,7 @@ final class Admin
                 self::confirm($bucket['name']);
                 Buckets::delete($bucket);
                 self::flash("{$bucket['name']} was deleted.");
-                return '/admin/buckets';
+                return '/manage/buckets';
         }
         throw new HttpError(404, 'Unknown action.');
     }

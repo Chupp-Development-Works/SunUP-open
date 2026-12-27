@@ -4,7 +4,7 @@
 </div>
 <?php if ($projects): ?>
 <div class="modules">
-<?php foreach ($projects as $p): $url = '/admin/projects/' . $p['slug']; $recent = array_sum($p['days']); ?>
+<?php foreach ($projects as $p): $url = '/manage/projects/' . $p['slug']; $recent = array_sum($p['days']); ?>
   <article class="card project">
     <div class="line">
       <div><h2><a href="<?= e($url) ?>"><?= e($p['name']) ?></a></h2><?php if ($p['tagline'] !== ''): ?><p class="soft"><?= e($p['tagline']) ?></p><?php endif ?></div>
