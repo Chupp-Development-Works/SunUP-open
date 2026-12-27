@@ -604,6 +604,7 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | Docker says it isn't running, on Proxmox | On the Proxmox host, run `pct set <ID> --features nesting=1,keyctl=1` and restart the container. |
 | On Proxmox, the container's console stays black, or services don't start | Select the container, then **Options**, then **Features**. Tick **Nesting** and restart it. |
 | `sudo: command not found` when you add the tunnel | Run `apt install -y sudo`, then the command again. |
+| A video, sound or PDF from **Files** opens but won't play | [Update SunUP](#update-sunup) to 0.6.0 or newer. Cloudflare can keep the old answer for a few hours. To clear it, open your domain in the Cloudflare dashboard, then **Caching**, **Configuration**, **Custom Purge**, and enter the file's address. |
 | The emailed code never arrives | Cloudflare only sends it to an address your policy allows. Check the email address in the policy. |
 | It worked, then stopped after a restart | Check that the container is running, and that **Start at boot** is on. Its IP also has to be the one in your tunnel. |
 

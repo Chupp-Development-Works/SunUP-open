@@ -10,9 +10,6 @@ $recent = array_sum($days);
 $most = max(array_column($platforms, 'n') ?: [1]);
 ?>
 <div class="top"><h1>Overview</h1></div>
-<?php foreach ($syncProblems as $p): ?>
-<p class="flash error">GitHub sync for <a href="/manage/projects/<?= e($p['slug']) ?>/settings"><?= e($p['name']) ?></a>: <?= e($p['last_sync_result']) ?></p>
-<?php endforeach ?>
 <div class="card facts">
   <div><strong><?= number_format($facts['projects']) ?></strong><span class="soft">Projects</span></div>
   <div><strong><?= number_format($facts['downloads']) ?></strong><span class="soft">Downloads</span></div>

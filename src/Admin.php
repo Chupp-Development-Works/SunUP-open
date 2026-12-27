@@ -126,10 +126,13 @@ final class Admin
 
     private static function page(string $template, array $vars): never
     {
-        $flash = $_SESSION['flash'] ?? null;
+        $toasts = isset($_SESSION['flash']) ? [[$_SESSION['flash'][0], e($_SESSION['flash'][1])]] : [];
         unset($_SESSION['flash']);
+        foreach ($vars['syncProblems'] ?? [] as $p) {
+            $toasts[] = ['error', 'GitHub sync for <a href="/manage/projects/' . e($p['slug']) . '/settings">' . e($p['name']) . '</a>: ' . e($p['last_sync_result'])];
+        }
         Site::render("admin/$template", $vars + [
-            'admin' => true, 'flash' => $flash, 'csrf' => '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">',
+            'admin' => true, 'toasts' => $toasts, 'csrf' => '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">',
             'cloudflare' => CloudflareAccess::isOn(), 'who' => $_SESSION['who'] ?? 'Manager', 'visitor' => CloudflareAccess::visitor(),
             'section' => '', 'activity' => Activity::latest(), 'newer' => Updates::newer(),
         ]);
@@ -298,7 +301,7 @@ final class Admin
             $_SESSION['look_typed'] = $values;
             throw $e;
         }
-        self::flash('Saved. Visitors see it now.');
+        self::flash('Saved.');
         return '/manage/look';
     }
 
@@ -357,7 +360,7 @@ final class Admin
                     return $page;
                 case 'pull':
                     Releases::update($release, ['status' => 'yanked', 'yank_message' => input($_POST, 'message')]);
-                    self::flash('Pulled. Clients on this version are told to move, and its downloads are off.');
+                    self::flash('Pulled. Its downloads are off.');
                     return $page;
                 case 'restore':
                     Releases::update($release, ['status' => 'live']);

@@ -20,12 +20,11 @@
   </table></div>
 <?php else: ?><p class="empty">No files yet.</p><?php endif ?>
   <form class="pad" data-upload="bucket" data-url="/api/v1/buckets/<?= e($bucket['name']) ?>/files">
+    <?php require __DIR__ . '/drop.php' ?>
     <div class="fields two">
-      <label>Add files <input type="file" multiple required></label>
       <label>Folder <input name="folder" placeholder="Optional"></label>
-      <button>Upload</button>
+      <button class="primary">Upload</button>
     </div>
-    <p class="upload-status" role="status"></p>
   </form>
 </div>
 <div class="stack">

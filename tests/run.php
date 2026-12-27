@@ -375,6 +375,13 @@ foreach (array_keys(Look::THEMES) as $theme) {
 file_put_contents("$dir/settings.env", "# comment\nSUNUP_TEST_A='x \$y #z'\nSUNUP_TEST_B=plain\nAPP_URL=ignored\n");
 load_settings("$dir/settings.env");
 check('settings file', env('SUNUP_TEST_A') === 'x $y #z' && env('SUNUP_TEST_B') === 'plain' && env('APP_URL') === $url);
+// Only files that could act as a page are locked down. The lock stops browsers from playing a video.
+foreach (['mp4' => false, 'mp3' => false, 'pdf' => false, 'png' => false, 'svg' => true, 'html' => true, 'xml' => true, 'txt' => true, 'unknown' => true] as $type => $locked) {
+    http('POST', '/api/v1/buckets/web/files', ['upload_id' => $up("kind.$type", "kind $type"), 'path' => "kind.$type"], $auth);
+    $r = http('GET', "/cdn/web/kind.$type");
+    check("a hosted $type file is " . ($locked ? 'locked down' : 'free to play'), $r['status'] === 200 && isset($r['headers']['content-security-policy']) === $locked && $r['headers']['x-content-type-options'] === 'nosniff', $r['headers']);
+}
+
 // A second address that's only for files
 if (!$external) {
     putenv('FILES_URL=http://127.0.0.1:18082');

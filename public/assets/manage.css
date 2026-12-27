@@ -169,7 +169,10 @@ fieldset.card legend + * { clear: both; }
 .themes input:checked + svg { outline: 3px solid var(--pick); outline-offset: 2px; }
 .themes input:focus-visible + svg { outline: 3px solid var(--ink); outline-offset: 2px; }
 .drop { position: relative; display: grid; justify-items: center; align-content: center; gap: .9rem; min-height: 8.5rem; padding: 1.25rem; text-align: center; border: 2px dashed var(--field); border-radius: 10px; background: var(--well); overflow-wrap: anywhere; }
-.drop:hover, .drop:focus-within { border-color: var(--pick); }
+.drop:hover, .drop:focus-within, .drop.over { border-color: var(--pick); }
+.drop.over { background: color-mix(in srgb, var(--pick) 10%, var(--well)); }
+.files-drop { gap: .5rem; }
+.files-drop svg { width: 1.75rem; fill: none; stroke: var(--soft); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .tiles { display: flex; gap: .75rem; }
 .tiles[hidden] { display: none; }
@@ -217,9 +220,8 @@ label.check { display: flex; align-items: center; gap: .6rem; }
 .hint { font-weight: 400; color: var(--soft); font-size: .92rem; }
 .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .6rem; }
 .start { justify-content: start; align-items: center; }
-.fields { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: .75rem; align-items: end; }
-.fields.two { grid-template-columns: 2fr 1fr auto; }
-.upload-status:empty { display: none; }
+.fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: .75rem; align-items: end; }
+.fields.two { grid-template-columns: 1fr auto; }
 .lines { white-space: pre-wrap; }
 .secret { display: block; background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; overflow-wrap: anywhere; user-select: all; line-height: 1.55; }
 .urls { display: grid; gap: .9rem; margin: 0; }
@@ -231,8 +233,20 @@ dialog::backdrop { background: #0008; }
 dialog form { display: grid; gap: 1rem; }
 dialog h2 { font-size: 1.25rem; }
 
-.flash { padding: .8rem 1.2rem; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-weight: 500; }
-.flash.error { color: var(--bad); border-color: currentColor; }
+/* Messages, in the corner. On a phone the bottom is taken, so they come in at the top. */
+.toasts { position: fixed; z-index: 30; right: 1.25rem; bottom: 1.25rem; width: min(23rem, calc(100vw - 2rem)); display: grid; gap: .6rem; pointer-events: none; }
+.toast { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .35rem .75rem; padding: .8rem .6rem .8rem 1rem; border-radius: 10px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 28px rgb(0 0 0 / .18); animation: toast-in .22s ease-out; }
+.toast::before { content: "\2713"; width: 1.35rem; height: 1.35rem; margin-top: .08rem; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; background: var(--good); color: var(--card); }
+.toast.error::before { content: "!"; background: var(--bad); }
+.toast.busy::before { content: "\2191"; background: var(--soft); }
+.toast p { font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.toast progress { grid-column: 2; width: 100%; }
+.toast-close, .toast-close:hover { grid-column: 3; grid-row: 1; width: 1.6rem; height: 1.6rem; min-height: 0; padding: 0; border: 0; background: none; color: var(--soft); font-weight: 400; line-height: 1; }
+.toast-close::before { content: "\2715"; }
+.toast-close:hover { color: var(--ink); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(.75rem); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 47rem) { .toasts { inset: 4.25rem 1rem auto; width: auto; } }
 
 /* Sign-in */
 body.plain { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 1rem; }

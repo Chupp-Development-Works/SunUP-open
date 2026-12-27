@@ -63,7 +63,7 @@ $parts = [
       <p class="hint">Click a name to add it. Pictures can come from your own Files buckets.</p>
     </div>
   </details>
-  <div class="save wide"><button class="primary">Save changes</button><span id="look-problem" class="bad" role="status"></span></div>
+  <div class="save wide"><button class="primary">Save changes</button></div>
 </form>
 </div>
 <section id="live" class="live" aria-label="Live view" hidden>

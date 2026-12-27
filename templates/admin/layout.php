@@ -57,9 +57,11 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
   </div>
 </aside>
 <main data-csrf="<?= e(Auth::csrf()) ?>">
-<?php if (!empty($flash)): ?><p class="flash <?= e($flash[0]) ?>" role="<?= $flash[0] === 'error' ? 'alert' : 'status' ?>"><?= e($flash[1]) ?></p><?php endif ?>
 <?= $content ?>
 </main>
+<div class="toasts" role="status">
+<?php foreach ($toasts as [$kind, $html]) { require __DIR__ . '/toast.php'; } ?>
+</div>
 <script src="/assets/admin.js?v=<?= SUNUP_VERSION ?>"></script>
 </body>
 <?php endif ?>

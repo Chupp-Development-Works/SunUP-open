@@ -6,7 +6,7 @@ const toggle = document.getElementById('live-toggle');
 const stage = live.querySelector('.stage');
 const frame = live.querySelector('iframe');
 const page = document.getElementById('live-page');
-const problem = document.getElementById('look-problem');
+let problem;
 const wide = matchMedia('(min-width: 1100px)');
 let width = 1280;
 
@@ -38,6 +38,13 @@ for (const button of live.querySelectorAll('[data-width]')) {
   });
 }
 
+// One message at a time, gone as soon as it's fixed.
+function complain(message) {
+  if (problem?.isConnected && problem.querySelector('p').textContent === message) return;
+  problem?.remove();
+  problem = message ? toast(message, 'error') : undefined;
+}
+
 // Sends what's in the form, without saving it, then draws the page again.
 let waiting;
 let latest = 0;
@@ -49,10 +56,10 @@ function preview() {
       const res = await fetch('/manage/look/preview', { method: 'POST', body: new FormData(form) });
       const answer = await res.json();
       if (mine !== latest) return;
-      problem.textContent = answer.problem;
+      complain(answer.problem);
       if (!answer.problem && !live.hidden) frame.contentWindow.location.reload();
     } catch {
-      problem.textContent = "The live view can't reach the server.";
+      complain("The live view can't reach the server.");
     }
   }, 300);
 }

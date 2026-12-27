@@ -164,8 +164,11 @@ final class Storage
         header('X-Content-Type-Options: nosniff');
         header('Access-Control-Allow-Origin: *');
         header('Cross-Origin-Resource-Policy: cross-origin');
-        // Hosted HTML and SVG must never run as this site's own pages.
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        // Hosted HTML and SVG must never run as this site's own pages. Pictures, sound, video and PDFs
+        // can't, and this would stop the browser's own player from opening them.
+        if (!preg_match('#^(?:audio/|video/|image/(?!svg)|application/pdf$)#', $mime)) {
+            header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        }
         if ($downloadAs !== null) {
             header('Content-Disposition: attachment; filename="' . $downloadAs . '"');
         }

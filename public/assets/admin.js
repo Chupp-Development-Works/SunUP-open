@@ -2,6 +2,34 @@
 
 const csrf = document.querySelector('main').dataset.csrf;
 
+// Messages in the corner. Good news leaves by itself, and problems stay until they're closed.
+const toasts = document.querySelector('.toasts');
+function settle(item) {
+  item.querySelector('.toast-close').addEventListener('click', () => item.remove());
+  if (!item.classList.contains('ok')) return;
+  let timer;
+  const start = () => { timer = setTimeout(() => item.remove(), 5000); };
+  const stop = () => clearTimeout(timer);
+  item.addEventListener('pointerenter', stop);
+  item.addEventListener('pointerleave', start);
+  start();
+}
+function toast(message, kind = 'ok') {
+  const item = document.createElement('div');
+  const text = document.createElement('p');
+  const close = document.createElement('button');
+  item.className = `toast ${kind}`;
+  if (kind === 'error') item.setAttribute('role', 'alert');
+  text.textContent = message;
+  Object.assign(close, { type: 'button', className: 'toast-close' });
+  close.setAttribute('aria-label', 'Close');
+  item.append(text, close);
+  toasts.append(item);
+  settle(item);
+  return item;
+}
+toasts.querySelectorAll('.toast').forEach(settle);
+
 async function api(method, url, body) {
   const raw = body instanceof Blob;
   const res = await fetch(url, {
@@ -24,16 +52,24 @@ async function upload(file, onProgress) {
 }
 
 for (const form of document.querySelectorAll('form[data-upload]')) {
-  const status = form.querySelector('.upload-status');
+  let failed;
   const button = form.querySelector('button');
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     button.disabled = true;
+    failed?.remove();
+    const busy = toast('Uploading', 'busy');
+    const bar = document.createElement('progress');
+    bar.max = 100;
+    bar.setAttribute('aria-label', 'Upload');
+    busy.append(bar);
+    busy.querySelector('.toast-close').remove();
     try {
       for (const file of form.querySelector('input[type=file]').files) {
-        const id = await upload(file, (pct) => {
-          status.textContent = pct < 100 ? `${file.name}: ${pct}%` : `${file.name}: checking`;
-        });
+        busy.querySelector('p').textContent = `Uploading ${file.name}`;
+        bar.value = 0;
+        const id = await upload(file, (pct) => { bar.value = pct; });
+        busy.querySelector('p').textContent = `Checking ${file.name}`;
         const body = { upload_id: id };
         if (form.dataset.upload === 'bucket') {
           const folder = form.elements.folder.value.replace(/^\/+|\/+$/g, '');
@@ -46,9 +82,26 @@ for (const form of document.querySelectorAll('form[data-upload]')) {
       }
       location.reload();
     } catch (error) {
-      status.textContent = `Upload failed. ${error.message}`;
+      busy.remove();
+      failed = toast(`Upload failed. ${error.message}`, 'error');
       button.disabled = false;
     }
+  });
+}
+
+// The areas you can drop files on.
+for (const area of document.querySelectorAll('.drop')) {
+  const over = (on) => () => area.classList.toggle('over', on);
+  area.addEventListener('dragover', over(true));
+  for (const name of ['dragleave', 'drop']) area.addEventListener(name, over(false));
+}
+const readable = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
+for (const area of document.querySelectorAll('.files-drop')) {
+  const picked = area.querySelector('.picked');
+  const empty = picked.textContent;
+  area.querySelector('input').addEventListener('change', ({ target: { files } }) => {
+    const size = readable([...files].reduce((sum, file) => sum + file.size, 0));
+    picked.textContent = files.length ? `${files.length === 1 ? files[0].name : `${files.length} files`}, ${size}` : empty;
   });
 }
 

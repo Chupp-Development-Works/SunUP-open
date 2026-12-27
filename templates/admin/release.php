@@ -42,13 +42,12 @@ $status = $release['status'];
   <p class="pad soft">This project only takes signed files. Upload them from a terminal, which signs them on your own computer.</p>
 <?php elseif ($status !== 'yanked'): ?>
   <form class="pad" data-upload="release" data-url="/api/v1/projects/<?= e($project['slug']) ?>/releases/<?= e(rawurlencode($release['version'])) ?>/assets">
+    <?php require __DIR__ . '/drop.php' ?>
     <div class="fields">
-      <label>Add files <input type="file" multiple required></label>
       <label>Platform <select name="os"><option value="">From the name</option><?php foreach (Platform::OS as $k => $v): ?><option value="<?= $k ?>"><?= e($v) ?></option><?php endforeach ?></select></label>
       <label>Processor <select name="arch"><option value="">From the name</option><?php foreach (Platform::ARCH as $k => $v): ?><option value="<?= $k ?>"><?= e($v) ?></option><?php endforeach ?></select></label>
-      <button>Upload</button>
+      <button class="primary">Upload</button>
     </div>
-    <p class="upload-status" role="status"></p>
   </form>
 <?php endif ?>
 </div>
