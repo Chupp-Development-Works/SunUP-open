@@ -18,11 +18,6 @@
 .lead .button { background: var(--on-accent); color: var(--accent); }
 .lead .button:focus-visible { outline-color: var(--on-accent); }
 .hero { padding-block: 48px 60px; }
-/* Nothing to list yet, so the band takes the space. */
-main:has(.nothing) .lead { flex: 1 0 auto; display: flex; }
-main:has(.nothing) .in { display: flex; flex-direction: column; }
-main:has(.nothing) .hero { flex: 1; align-items: center; }
-main:has(.nothing) .below { flex: none; }
 .hero h1 { font-size: clamp(2.4rem, 6.5vw, 4.4rem); }
 .rest { padding-top: 40px; gap: 44px; }
 .box, .projects a { background: none; padding: 0; border-radius: 0; }

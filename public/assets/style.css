@@ -100,6 +100,10 @@ summary { cursor: pointer; }
 .out::after, .notes a[href^="http"]::after { content: ""; display: inline-block; width: .72em; height: .72em; margin-left: .35em; background: currentColor; mask: url(/assets/out.svg) center / contain no-repeat; opacity: .7; }
 .out:hover::after { opacity: 1; }
 
+/* Nothing published yet: the message sits in the middle of the free space. */
+.rest:has(.nothing) { flex: 1; align-content: center; justify-items: center; text-align: center; padding-block: 32px 0; }
+.nothing { font-size: 1.15rem; }
+
 /* Footer */
 .foot { color: var(--soft); font-size: .95rem; margin-top: auto; padding-block: 40px 28px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; }
 .foot p { overflow-wrap: anywhere; }
