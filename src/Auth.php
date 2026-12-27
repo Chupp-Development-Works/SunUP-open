@@ -103,6 +103,7 @@ final class Auth
                 throw new HttpError(403, 'This token is limited to another project.');
             }
             Db::run('UPDATE tokens SET last_used_at = ? WHERE id = ?', [now(), $token['id']]);
+            Activity::$who = $token['name'];
             return;
         }
         if (self::isAdmin()) {

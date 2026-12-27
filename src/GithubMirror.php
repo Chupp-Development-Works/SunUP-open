@@ -8,6 +8,7 @@ final class GithubMirror
     {
         $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - max(1, (int) env('SYNC_MINUTES', '15')) * 60);
         $due = Db::all("SELECT * FROM projects WHERE github_repo <> '' AND (sync_requested = 1 OR last_sync_at IS NULL OR last_sync_at < ?)", [$cutoff]);
+        Activity::$who = 'GitHub mirror';
         foreach ($due as $project) {
             try {
                 $result = self::sync($project);
@@ -114,13 +115,15 @@ final class GithubMirror
             $headers[] = 'Authorization: Bearer ' . env('GITHUB_TOKEN');
         }
         $plain = str_starts_with(env('GITHUB_API'), 'http://');
+        $protocols = CURLPROTO_HTTPS | ($plain ? CURLPROTO_HTTP : 0);
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 5,
-            CURLOPT_PROTOCOLS_STR => $plain ? 'http,https' : 'https',
-            CURLOPT_REDIR_PROTOCOLS_STR => $plain ? 'http,https' : 'https',
+            // The newer *_STR options need PHP 8.3, and Debian 12 has 8.2.
+            CURLOPT_PROTOCOLS => $protocols,
+            CURLOPT_REDIR_PROTOCOLS => $protocols,
             CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_LOW_SPEED_LIMIT => 1024,
             CURLOPT_LOW_SPEED_TIME => 60,

@@ -55,6 +55,7 @@ final class Buckets
             if ($old) {
                 Storage::release([$old['sha256']]);
             }
+            Activity::add(($old ? 'Replaced ' : 'Added ') . "{$bucket['name']}/$path");
         });
         return self::url($bucket['name'], $path);
     }
@@ -66,6 +67,7 @@ final class Buckets
                 ?? throw new HttpError(404, 'No such file.');
             Db::run('DELETE FROM bucket_files WHERE id = ?', [$row['id']]);
             Storage::release([$row['sha256']]);
+            Activity::add("Deleted {$bucket['name']}/$path");
         });
     }
 
@@ -74,6 +76,7 @@ final class Buckets
         Db::tx(function () use ($bucket): void {
             $hashes = array_column(Db::all('SELECT sha256 FROM bucket_files WHERE bucket_id = ?', [$bucket['id']]), 'sha256');
             Db::run('DELETE FROM buckets WHERE id = ?', [$bucket['id']]);
+            Activity::add("Deleted the bucket {$bucket['name']}");
             Storage::release($hashes);
         });
     }

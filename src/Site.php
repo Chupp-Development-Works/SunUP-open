@@ -21,7 +21,7 @@ final class Site
         $nonce = base64_encode(random_bytes(12));
         http_response_code($status);
         header('Content-Type: text/html; charset=utf-8');
-        header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; connect-src 'self'; script-src 'self'; style-src 'self' 'nonce-$nonce'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; connect-src 'self'; script-src 'self'; style-src 'self' 'nonce-$nonce'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: same-origin');
         $vars += ['title' => '', 'accent' => '#2f6f5e'];
@@ -29,7 +29,7 @@ final class Site
         ob_start();
         require dirname(__DIR__) . "/templates/$template.php";
         $content = ob_get_clean();
-        require dirname(__DIR__) . '/templates/layout.php';
+        require dirname(__DIR__) . '/templates/' . (str_starts_with($template, 'admin/') ? 'admin/layout.php' : 'layout.php');
         exit;
     }
 

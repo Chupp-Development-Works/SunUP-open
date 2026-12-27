@@ -1,0 +1,18 @@
+<div class="top"><div><h1>Update SunUP</h1><p class="soft">You have version <?= e(SUNUP_VERSION) ?>.</p></div></div>
+<div class="card pad narrow">
+<?php if ($newer): ?>
+  <p><span class="state warn">Version <?= e($newer) ?> is out</span></p>
+  <p>On your server, run this as root. Your settings, releases and files are kept.</p>
+  <code class="secret"><?= e(Updates::command()) ?></code>
+  <p><a href="https://github.com/Chupp-Development-Works/SunUP-open/commits/main">See what changed</a></p>
+<?php elseif (Updates::checkedAt() !== ''): ?>
+  <p><span class="state good">You're up to date</span></p>
+<?php else: ?>
+  <p>SunUP hasn't been able to look for a newer version yet.</p>
+<?php endif ?>
+  <form method="post" action="/admin/update" class="actions start"><?= $csrf ?>
+    <button>Check now</button>
+    <span class="soft"><?= Updates::checkedAt() !== '' ? 'Last checked ' . gmdate('M j, H:i', (int) strtotime(Updates::checkedAt())) . ' UTC' : '' ?></span>
+  </form>
+  <p class="soft">SunUP looks once a day. It only reads the version number on GitHub, and sends nothing about you or your projects.</p>
+</div>

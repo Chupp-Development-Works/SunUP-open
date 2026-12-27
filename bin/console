@@ -5,7 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 /*
- * tick   run by the container every minute: GitHub sync when due, plus cleanup
+ * tick   run every minute: GitHub sync when due, cleanup, and a daily look for a newer version
  * token  create an API token that can change everything: bin/console token "CI"
  */
 switch ($argv[1] ?? '') {
@@ -18,6 +18,8 @@ switch ($argv[1] ?? '') {
         GithubMirror::runDue();
         Storage::dropStaleUploads();
         Fleet::prune();
+        Activity::prune();
+        Updates::checkDaily();
         break;
     case 'token':
         echo Auth::createToken($argv[2] ?? 'console', null) . "\n";

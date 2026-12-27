@@ -51,3 +51,26 @@ for (const form of document.querySelectorAll('form[data-upload]')) {
     }
   });
 }
+
+for (const button of document.querySelectorAll('[data-open]')) {
+  button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
+}
+for (const button of document.querySelectorAll('[data-close]')) {
+  button.addEventListener('click', () => button.closest('dialog').close());
+}
+for (const form of document.querySelectorAll('form[data-confirm]')) {
+  form.addEventListener('submit', (event) => {
+    if (!confirm(form.dataset.confirm)) event.preventDefault();
+  });
+}
+
+// The two sidebar menus: opening one, clicking elsewhere or pressing Escape closes the other.
+const menus = document.querySelectorAll('details.me');
+const closeMenus = (except) => menus.forEach((menu) => menu !== except && menu.removeAttribute('open'));
+document.addEventListener('click', (event) => closeMenus(event.target.closest('details.me')));
+document.addEventListener('keydown', (event) => event.key === 'Escape' && closeMenus());
+
+// Times are written in UTC. Show them in this computer's time zone.
+for (const time of document.querySelectorAll('time[datetime]')) {
+  time.textContent = new Date(time.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}

@@ -11,7 +11,7 @@ $port = 18080;
 $external = getenv('TEST_URL') ?: null;
 $url = $external ?: "http://127.0.0.1:$port";
 $data = getenv('DATA_DIR') ?: sys_get_temp_dir() . '/sunup-test-' . bin2hex(random_bytes(4));
-foreach (['APP_URL' => $url, 'DATA_DIR' => $data, 'ADMIN_PASSWORD' => 'correct horse battery', 'GITHUB_API' => 'http://127.0.0.1:18081', 'PHP_CLI_SERVER_WORKERS' => '4', 'MAX_UPLOAD_MB' => '64', 'FILES_URL' => ''] as $k => $v) {
+foreach (['APP_URL' => $url, 'DATA_DIR' => $data, 'ADMIN_PASSWORD' => 'correct horse battery', 'GITHUB_API' => 'http://127.0.0.1:18081', 'PHP_CLI_SERVER_WORKERS' => '4', 'MAX_UPLOAD_MB' => '64', 'FILES_URL' => '', 'UPDATE_URL' => 'http://127.0.0.1:18081/VERSION'] as $k => $v) {
     putenv("$k=$v");
 }
 $root = dirname(__DIR__);
@@ -224,10 +224,8 @@ check('signature covers the version', !sodium_crypto_sign_verify_detached(base64
 $t = http('GET', '/feeds/app/tauri/linux/x86_64/1.0.0');
 check('tauri update', $t['status'] === 200 && $t['json']['signature'] === 'dGF1cmk=' && $t['json']['version'] === '1.4.0', $t['json']);
 check('tauri up to date', http('GET', '/feeds/app/tauri/linux/x86_64/1.4.0')['status'] === 204);
-$xml = simplexml_load_string(http('GET', '/feeds/app/appcast.xml')['body']);
-$enc = $xml->channel->item[0]->enclosure;
-$sig = (string) $enc->attributes('sparkle', true)['edSignature'];
-check('sparkle signature is over the file', sodium_crypto_sign_verify_detached(base64_decode($sig), 'dmg', base64_decode($public)) && str_ends_with((string) $enc['url'], '/App.dmg'));
+preg_match('/<enclosure url="([^"]+)"[^>]* sparkle:edSignature="([^"]+)"/', http('GET', '/feeds/app/appcast.xml')['body'], $enc);
+check('sparkle signature is over the file', sodium_crypto_sign_verify_detached(base64_decode($enc[2] ?? ''), 'dmg', base64_decode($public)) && str_ends_with($enc[1], '/App.dmg'));
 
 // Buckets
 $svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
@@ -271,7 +269,7 @@ check('cross-site sign-in refused', http('POST', '/admin/login', ['password' => 
 $login = http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false);
 $cookie = ['Cookie: ' . explode(';', $login['headers']['set-cookie'] ?? '')[0]];
 check('sign in', $login['status'] === 303 && preg_match('/HttpOnly/i', $login['headers']['set-cookie']) === 1, $login['headers']);
-foreach (['/admin', '/admin/projects/app', '/admin/projects/app/releases/1.4.0', '/admin/projects/other/releases/9.0.0', '/admin/projects/mirror', '/admin/buckets', '/admin/buckets/web', '/admin/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
+foreach (['/admin', '/admin/update', '/admin/projects', '/admin/projects/app', '/admin/projects/app/installs', '/admin/projects/app/connect', '/admin/projects/app/settings', '/admin/projects/app/releases/1.4.0', '/admin/projects/other/releases/9.0.0', '/admin/projects/mirror', '/admin/buckets', '/admin/buckets/web', '/admin/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
     $r = http('GET', $page, null, $cookie);
     check("page $page", $r['status'] === 200, $r['status']);
 }
@@ -280,20 +278,27 @@ $csrf = $m[1] ?? '';
 check('csrf required on forms', http('POST', '/admin/projects/new', ['slug' => 'x', 'name' => 'x'], $cookie, false)['status'] === 403);
 check('csrf required on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], $cookie)['status'] === 403);
 check('csrf accepted on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 201);
-$form = fn (string $path, array $f) => http('POST', $path, $f + ['csrf' => $csrf], $cookie, false)['headers']['location'] ?? '';
+$form = fn (string $path, array $f, string $from = '/admin/projects') => http('POST', $path, $f + ['csrf' => $csrf], [...$cookie, "Referer: $url$from"], false)['headers']['location'] ?? '';
 check('add project', $form('/admin/projects/new', ['slug' => 'made', 'name' => '<b>Made</b>']) === "$url/admin/projects/made");
 check('names are escaped', str_contains(http('GET', '/made')['body'], '&lt;b&gt;Made') && !str_contains(http('GET', '/made')['body'], '<b>Made'));
-check('reserved address', $form('/admin/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/admin");
-$form('/admin/projects/made', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
+check('reserved address', $form('/admin/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/admin/projects");
+$form('/admin/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
 check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '#2f6f5e');
-$form('/admin/projects/made', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
+$form('/admin/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
 check('settings saved', Releases::project('made')['github_repo'] === 'a/b');
-check('delete needs the name', $form('/admin/projects/made/delete', ['confirm' => 'no']) === "$url/admin/projects/made" && Releases::project('made')['slug'] === 'made');
+check('delete needs the name', $form('/admin/projects/made/delete', ['confirm' => 'no'], '/admin/projects/made') === "$url/admin/projects/made" && Releases::project('made')['slug'] === 'made');
 $form('/admin/projects/made/delete', ['confirm' => 'made']);
 check('project deleted', !Db::value("SELECT 1 FROM projects WHERE slug = 'made'"));
 $form('/admin/projects/app/releases/1.0.0/delete', ['confirm' => '1.0.0']);
 clearstatcache();
 check('release deleted with its blob', http('GET', $dl)['status'] === 404 && !is_file(Storage::blobPath(hash('sha256', $big))));
+check('errors return to the form, never to another site', $form('/admin/projects/new', ['slug' => 'admin'], '@evil.example/x') === "$url/admin");
+$log = array_column(Activity::latest(), 'who', 'what');
+check('activity names who did it', ($log['Pulled App 1.1.0'] ?? '') === 'test' && ($log['Published Mirror 1.0.0'] ?? '') === 'GitHub mirror' && ($log['Deleted the project Made'] ?? '') === 'Manager' && isset($log['Published App 1.1.0 to 30%'], $log['Set App 1.1.0 to 60%'], $log['Added web/copy.svg']), $log);
+check('update check', $form('/admin/update', []) === "$url/admin/update" && Updates::newer() === '99.0.0' && str_contains(http('GET', '/admin', null, $cookie)['body'], 'Update to 99.0.0'));
+file_put_contents("$dir/settings.env", "# comment\nSUNUP_TEST_A='x \$y #z'\nSUNUP_TEST_B=plain\nAPP_URL=ignored\n");
+load_settings("$dir/settings.env");
+check('settings file', env('SUNUP_TEST_A') === 'x $y #z' && env('SUNUP_TEST_B') === 'plain' && env('APP_URL') === $url);
 for ($i = 0; $i < 10; $i++) {
     $r = http('POST', '/admin/login', ['password' => 'nope'], [], false);
 }

@@ -1,0 +1,13 @@
+# Copies releases from GitHub and cleans up, once a minute. Starts and stops with sunup.service.
+[Unit]
+Description=SunUP background work
+PartOf=sunup.service
+After=sunup.service
+StartLimitIntervalSec=0
+
+[Service]
+User=www-data
+Group=www-data
+ExecStart=/bin/sh -c 'while :; do /usr/bin/php /opt/sunup/bin/console tick; sleep 60; done'
+Restart=always
+RestartSec=10

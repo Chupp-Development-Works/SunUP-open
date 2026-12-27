@@ -4,22 +4,21 @@
 
 An open source home for your software downloads. Publish a release once, and SunUP gives you a download page, a download button for any website, and update checks for your apps. It hosts plain files too, such as images and fonts.
 
-It runs on your own server as a single Docker container, with everything it stores in one folder. There's no separate database to set up.
+It runs on your own server as a service that starts by itself. There's no database to set up, and everything it stores is in one folder.
 
 ![A download page with a button for the visitor's platform, all files and a changelog](docs/page.png)
 
 ## Contents
 
 - [What it does](#what-it-does)
-- [Install](#install): [which way to choose](#which-way-to-choose), [first steps](#first-steps)
-- [Use your own domain](#use-your-own-domain): [Cloudflare Tunnel](#cloudflare-tunnel), [another proxy](#another-proxy)
-- [Manage your downloads](#manage-your-downloads): [projects](#projects), [releases](#releases), [staged rollouts](#staged-rollouts), [pull a bad release](#pull-a-bad-release)
+- [Install](#install): [your server](#1-set-up-your-server), [the tunnel](#2-add-a-tunnel), [the lock](#3-lock-the-manager), [first steps](#4-first-steps)
+- [Start and stop SunUP](#start-and-stop-sunup)
+- [Manage your downloads](#manage-your-downloads): [projects](#projects), [releases](#releases), [staged rollouts](#staged-rollouts), [pull a bad release](#pull-a-bad-release), [other files](#other-files)
 - [Copy releases from GitHub](#copy-releases-from-github)
 - [Publish from a terminal](#publish-from-a-terminal)
 - [Download button for your website](#download-button-for-your-website)
 - [Update checks in your app](#update-checks-in-your-app): [Electron, Tauri and Sparkle](#electron-tauri-and-sparkle)
 - [Sign your files](#sign-your-files)
-- [Host other files](#host-other-files)
 - [Settings](#settings)
 - [Update SunUP](#update-sunup)
 - [Back up](#back-up)
@@ -33,135 +32,145 @@ It runs on your own server as a single Docker container, with everything it stor
 - Gives each project a download page that picks the right file for the visitor's computer
 - Shows release notes, checksums and older versions
 - Adds a download button to any website with one line of HTML
-- Tells your apps when there's a newer version
-- Works with the updaters built into Electron, Tauri and Sparkle apps
+- Tells your apps when there's a newer version, and works with the updaters in Electron, Tauri and Sparkle apps
 - Has stable, beta and nightly channels
 - Can send a new version to a few people first, then everyone
 - Can pull a bad version, and tell the people running it to move to a good one
 - Shows how many people run each version, if your app opts in
 - Copies releases from GitHub for you
-- Hosts images, fonts, scripts and other files at addresses that don't change
+- Hosts images, fonts and other files at addresses that don't change
 - Can refuse any file that isn't signed with your key
+- Keeps your server private. You don't open any ports, and your home IP stays hidden.
+- Tells you when there's a newer version of SunUP
 
 ## Install
 
-You need a Linux server or container where you can sign in as root, with about 1 GB of memory and enough disk for your files.
+You need a server or container, and a free [Cloudflare account](https://dash.cloudflare.com/sign-up) with a domain on it. These steps use `example.com`, so put your own domain in its place.
 
-### Which way to choose
+You'll set up two addresses. Both go to the same server:
 
-| | Best for | How you update later |
+| Address | What it's for | Who gets in |
 | --- | --- | --- |
-| [One command](#one-command) | Most people | Run the same command again |
-| [On Proxmox](#on-proxmox) | A home server | Run the same command again |
-| [By hand](#by-hand) | Seeing every step, or your own Docker setup | Run two commands |
+| `downloads.example.com` | Your download pages and update checks | Anyone |
+| `downloads.example.com/admin` | The manager | Only you |
+| `files.example.com` | The files themselves, kept away from the address where you sign in | Anyone |
 
-### One command
+### 1. Set up your server
 
-1. Sign in to your server as root and run:
-
-   ```sh
-   sh -c "$(curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install.sh)"
-   ```
-
-2. Answer the questions. Press Enter to accept the answer in brackets. If Docker is missing, it offers to install it.
-3. Save the password it shows at the end.
-4. Open the address it gives you and sign in.
-
-If it says `curl: not found`, run `apt update && apt install -y curl` first.
-
-Then follow the [first steps](#first-steps).
-
-### On Proxmox
-
-1. Create a new unprivileged Debian container just for SunUP. Don't share one with your proxy or tunnel.
-2. On the Proxmox host, turn on the two features Docker needs. Use your container's ID:
-
-   ```sh
-   pct set <ID> --features nesting=1,keyctl=1
-   pct reboot <ID>
-   ```
-
-3. In the container, run `apt update && apt install -y curl`.
-4. Follow [One command](#one-command), inside the container.
-
-### By hand
-
-You need Git and Docker with the Compose plugin.
+**Debian 12 or 13.** Use a container or VM of its own, with enough disk for your files. Copy all of this, put in your own two addresses, and run it as root:
 
 ```sh
-git clone https://github.com/Chupp-Development-Works/SunUP-open.git /opt/sunup
-cd /opt/sunup
-cp .env.example .env
-nano .env                      # set APP_URL and ADMIN_PASSWORD
-docker compose up -d --build
+apt update && apt install -y curl
+curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash -s -- downloads.example.com files.example.com
 ```
 
-Use a password of at least 12 characters. SunUP then answers on port 8080.
+**Docker.** Run this as root and answer the questions:
 
-### First steps
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install.sh)"
+```
 
-Everything here is done at `/admin`, with no code.
+Either way, save the password it shows at the end. SunUP keeps running until you stop it, also after a crash or a reboot. To check it:
 
-1. **Add a project.** On the **Projects** page, enter a name and an address, such as `my-app`. Its page is then at `/my-app`.
-2. **Make it yours.** Under **Settings**, add a tagline, your website and a color.
-3. **Publish a release.** Enter a version, such as `1.0.0`, and select **New release**. Upload your files, write the notes, and select **Publish**.
-4. **Use your own address.** [Connect a domain](#use-your-own-domain), such as `downloads.example.com`.
-5. **Put a button on your website.** Copy the line under [**Put it on your site**](#download-button-for-your-website).
-6. **Tell your app about updates.** [Add an update check](#update-checks-in-your-app).
+```sh
+curl http://127.0.0.1:8080/healthz
+```
 
-Already publishing on GitHub? Skip step 3 and [copy your releases](#copy-releases-from-github) instead.
+You should see `{"ok":true}`.
 
-## Use your own domain
+Only want to try it on your own network? On Debian, end the command at `bash`. It then shows an address you can open right away.
 
-SunUP listens on port 8080 without HTTPS. Put a tunnel or a proxy in front of it before you share it.
+### 2. Add a tunnel
 
-Use two addresses if you can, such as `downloads.example.com` for the site and `files.example.com` for the files. That keeps hosted files away from the address where you sign in. Both go to the same container.
+A Cloudflare Tunnel connects your server to Cloudflare. SunUP doesn't include one, so use one you have or make one here.
 
-### Cloudflare Tunnel
+1. In the Cloudflare dashboard, go to **Networking**, then **Tunnels**. Open your tunnel, or select **Create a tunnel** and run the command it gives you.
+2. On the **Routes** tab, select **Add route**, then **Published application**. Enter `downloads.example.com` and a service URL:
 
-You don't open any ports, and you don't need nginx in between.
+   | Where your tunnel runs | Service URL |
+   | --- | --- |
+   | On the same machine as SunUP | `http://127.0.0.1:8080` |
+   | On another machine | `http://YOUR-SUNUP-IP:8080` |
 
-1. In the Cloudflare dashboard, go to **Networking**, then **Tunnels**, and select your tunnel.
-2. On the **Routes** tab, select **Add route**, then **Published application**.
-3. Enter the subdomain and choose your domain.
-4. For **Service URL**, enter `http://` and your container's IP address with port 8080, such as `http://192.168.1.50:8080`. Use `localhost` only if the tunnel runs on the same machine.
-5. Do the same for your files address, with the same service URL.
-6. Check that `.env` has the same addresses, and turn on Cloudflare's visitor header:
+3. Do the same for `files.example.com`, with the same service URL.
+4. **Only if the tunnel is on another machine,** let that machine in. On your SunUP server, run the installer again with the tunnel machine's IP at the end:
 
-   ```ini
-   APP_URL=https://downloads.example.com
-   FILES_URL=https://files.example.com
-   TRUSTED_IP_HEADER=CF-Connecting-IP
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash -s -- 192.168.1.20
    ```
 
-If you changed `.env`, run `docker compose up -d` in `/opt/sunup`.
+   With Docker you can skip this, because every machine on your network can already reach it.
+5. Open `https://downloads.example.com`. You should see an empty list of software.
 
-> [!WARNING]
-> **Do you have big or very popular downloads?** Cloudflare's terms limit how many large files you can send through its network when they're stored on your own server, and a tunnel always uses its network. Small apps are usually fine. For more, use [another proxy](#another-proxy) for your files address.
+**No Cloudflare?** Any proxy with HTTPS works, such as nginx or Caddy. Send both addresses to port 8080, keep the `Host` header, and allow uploads of 17 MB. Then put the name of the header with the visitor's IP in [`TRUSTED_IP_HEADER`](#settings).
 
-### Another proxy
+### 3. Lock the manager
 
-With nginx, Caddy or Traefik, send both addresses to port 8080, and:
+The manager has a password. This puts your Cloudflare login in front of it, so nobody else even reaches the password page.
 
-- Keep the original `Host` header.
-- Allow request bodies of at least 17 MB. Uploads arrive in 16 MB pieces.
-- Set a header with the visitor's IP address, such as `X-Real-IP`, and put its name in `TRUSTED_IP_HEADER`.
+1. In the Cloudflare dashboard, open **Zero Trust**. Go to **Access controls**, then **Applications**. Select **Create new application**, then **Self-hosted and private**.
+2. Add the public hostname `downloads.example.com`, with `admin` as the path. Don't leave the path empty, or everyone will have to sign in to download.
+3. Add an **Allow** policy that includes only your own email address. Save.
+
+Now open `https://downloads.example.com/admin`. Cloudflare asks who you are first, then SunUP asks for the password. Your apps, the download button and the [terminal tool](#publish-from-a-terminal) aren't affected.
+
+### 4. First steps
+
+Everything here is done in the manager, with no code.
+
+1. **Add a project.** On the **Projects** tab, select **Add project**. Enter a name and an address, such as `my-app`. Its page is then at `/my-app`.
+2. **Make it yours.** On the project's **Settings** tab, add a tagline, your website and a color.
+3. **Publish a release.** Select **New release** and enter a version, such as `1.0.0`. Upload your files, write the notes, and select **Publish**. Already on GitHub? [Copy your releases](#copy-releases-from-github) instead.
+4. **Put a button on your website.** Copy the line on the project's [**Connect**](#download-button-for-your-website) tab.
+5. **Tell your app about updates.** [Add an update check](#update-checks-in-your-app).
+
+## Start and stop SunUP
+
+On Debian, it runs as a service named `sunup`.
+
+| To do this | Run this |
+| --- | --- |
+| See if it's running | `systemctl status sunup` |
+| Stop it until the next reboot | `systemctl stop sunup` |
+| Stop it for good | `systemctl disable --now sunup` |
+| Turn it back on | `systemctl enable --now sunup` |
+| See what went wrong | `journalctl -u sunup -u sunup-worker` |
+
+With Docker, use `docker compose stop` and `docker compose start` in `/opt/sunup`. It stays stopped after a reboot.
+
+While SunUP is off, nobody can download anything and apps can't check for updates. They try again the next time they look.
 
 ## Manage your downloads
 
-Open `/admin` and sign in.
+Open `downloads.example.com/admin` and sign in.
 
-![A project in the manager, with its releases and active installs](docs/manage.png)
+![The manager, with a project's releases](docs/manage.png)
 
-| Page | What you can do |
+| Tab | What you can do |
 | --- | --- |
-| Projects | Add projects, publish releases, see downloads and active installs, and change settings. |
+| Overview | See downloads, active installs, free disk space and your latest releases. |
+| Projects | Add projects and publish releases. Each project has its own tabs. |
 | Files | Host images, fonts and other files that aren't releases. |
 | API tokens | Let your terminal or build pipeline publish for you. |
+
+At the bottom of the sidebar:
+
+- **Version** checks for updates. When there's a newer one, a yellow button appears above it.
+- The bell shows the last 50 changes, and whether they came from the manager, a token or GitHub.
+- The circle lets you sign out.
 
 After ten wrong passwords, an address has to wait 15 minutes. Changing the password signs everyone out.
 
 ### Projects
+
+Select a project to open it.
+
+| Tab | What you can do |
+| --- | --- |
+| Releases | Make releases, and open one to change it. |
+| Installs | See how many people run each version, and on what. |
+| Connect | Copy the download button and the addresses for update checks. |
+| Settings | Change what visitors see, and the options below. |
 
 | Setting | What it does |
 | --- | --- |
@@ -175,7 +184,7 @@ After ten wrong passwords, an address has to wait 15 minutes. Changing the passw
 
 ### Releases
 
-1. Enter a version and choose a channel, then select **New release**.
+1. Select **New release**, enter a version and choose a channel.
 2. Add your files. SunUP reads the platform from the file name, such as `MyApp-linux-x64.AppImage`. Choose it yourself if the name doesn't say.
 3. Write the notes. You can use Markdown headings, lists, bold, links and code.
 4. Select **Publish**. Until then it's a draft that nobody else can see.
@@ -193,12 +202,12 @@ You can't replace a file once it's published, so nobody ends up with two differe
 Set **Rollout** to less than 100 before you publish, such as 10. About one in ten installs is then offered the new version, and the rest stay on the last one. If all is well, raise it to 100.
 
 - Raising the number only adds people. Nobody who already had the update loses it.
-- This needs an app that [sends an install id](#update-checks-in-your-app). Apps that don't send one wait until 100.
+- This needs an app that [sends an install ID](#update-checks-in-your-app). Apps that don't send one wait until 100.
 - The version stays off the public page until it reaches 100.
 
 ### Pull a bad release
 
-Open the release, enter a message such as "Crashes on startup", and select **Pull version**.
+Open the release and select **Pull version**. Enter a message, such as "Crashes on startup".
 
 - Its files can't be downloaded any more. A copy cached by a browser or Cloudflare can last another five minutes.
 - Apps running it are told to move to the best version left, even if that one is older.
@@ -206,16 +215,24 @@ Open the release, enter a message such as "Crashes on startup", and select **Pul
 
 Changed your mind? Select **Restore version**.
 
+### Other files
+
+1. On the **Files** tab, select **Add bucket** and enter a name, such as `images`.
+2. Open it and upload your files, into a folder if you like.
+3. Each file has an address that doesn't change, such as `files.example.com/cdn/images/brand/logo.svg`.
+
+Any website can use these files. If you replace one, visitors can see the old copy until the bucket's cache time runs out, which is an hour unless you change it.
+
 ## Copy releases from GitHub
 
-1. Open your project's **Settings**.
+1. Open your project's **Settings** tab.
 2. Under **Mirror from GitHub**, enter the repository, such as `your-name/your-app`, and save.
 3. Select **Sync from GitHub now**, or wait. SunUP checks every 15 minutes.
 
 - The ten newest releases are copied, with their notes and files. Drafts are skipped.
 - Pre-releases go to the beta channel.
 - The tag has to be a version, such as `v1.2.0` or `my-app-v1.2.0`.
-- The result of the last sync is shown beside the button.
+- The result of the last sync is shown there. If one fails, the **Overview** tab says so.
 
 For a private repository, or if GitHub says you've made too many requests, add a `GITHUB_TOKEN` under [Settings](#settings).
 
@@ -223,7 +240,7 @@ For a private repository, or if GitHub says you've made too many requests, add a
 
 `cli/sunup.php` is a single file that needs PHP 8.1 or newer, with curl and sodium. Copy it into your own project or build pipeline.
 
-1. At `/admin`, open **API tokens** and create one. Limit it to a single project if you can. It's only shown once.
+1. On the **API tokens** tab, select **Create token**. Limit it to one project if you can. It's only shown once.
 2. Tell the tool where your server is:
 
    ```sh
@@ -246,13 +263,13 @@ If it stops halfway, run it again.
 | `rollout my-app 1.5.0 100` | Changes the rollout. |
 | `pull my-app 1.5.0 "Crashes on startup"` | Pulls the release, with a message. |
 | `restore my-app 1.5.0` | Puts it back. |
-| `upload images logo.svg --folder=brand` | Adds a file to a bucket under **Files**. |
+| `upload images logo.svg --folder=brand` | Adds a file to a bucket on the **Files** tab. |
 
 `publish` also takes `--channel=beta`, `--notes="..."` and `--draft`. If the file name doesn't say what platform it's for, add it: `app.bin=linux/arm64`.
 
 ## Download button for your website
 
-Add one line to your website's HTML, where you want the button:
+Add one line to your website's HTML, where you want the button. The project's **Connect** tab writes it for you.
 
 ```html
 <script src="https://downloads.example.com/widget.js" data-project="my-app" data-changelog="3" async></script>
@@ -296,19 +313,17 @@ The answer is JSON. Start with `action`:
 | `update` | Offer the version in `latest`. The right file is in `latest.asset`. |
 | `rollback` | The running version was pulled. Offer the older one in `latest`, and show `current.message`. |
 
-**About `id`.** Make it once, the first time your app runs, and keep it. It lets the app join [staged rollouts](#staged-rollouts) and counts it under **Active installs**. SunUP only keeps a scrambled form of it, and deletes it after 90 days without a check. Tell your users if you send it. Anyone can make up IDs, so treat the counts as an estimate.
+**About `id`.** Make it once, the first time your app runs, and keep it. It lets the app join [staged rollouts](#staged-rollouts) and counts it on the **Installs** tab. SunUP only keeps a scrambled form of it, and deletes it after 90 days without a check. Tell your users if you send it. Anyone can make up IDs, so treat the counts as an estimate.
 
 ### Electron, Tauri and Sparkle
 
-These already have an updater. Point it at your project:
+These already have an updater. Point it at your project. The **Connect** tab shows the full addresses.
 
 | Updater | Address | What it needs |
 | --- | --- | --- |
 | electron-updater | `/feeds/my-app/electron/`, with the `generic` provider | A `.zip` as well as the `.dmg` on macOS. |
 | Tauri 2 | `/feeds/my-app/tauri/{{target}}/{{arch}}/{{current_version}}` | Tauri's `.sig` file next to each file when you publish from a terminal. |
 | Sparkle | `/feeds/my-app/appcast.xml` | A [signing key](#sign-your-files), `--sparkle` when you publish from a terminal, and a `CFBundleVersion` that matches the version. |
-
-Your project's page at `/admin` shows the full addresses.
 
 ## Sign your files
 
@@ -321,7 +336,7 @@ Do this if your app installs updates by itself. Without it, anyone who breaks in
    ```
 
 2. Keep `sunup.key` somewhere safe and back it up. Never put it on the server or in a repository.
-3. Copy the public key it shows into your project's **Settings**, and into your app. From then on, SunUP refuses unsigned files.
+3. Copy the public key it shows into your project's **Settings** tab, and into your app. From then on, SunUP refuses unsigned files.
 4. Publish with the key:
 
    ```sh
@@ -346,93 +361,105 @@ sunup-v1
 
 Use the public key built into your app, not one it downloads. Refuse older versions unless you choose to trust `rollback`, because someone who controls the server controls that answer too.
 
-## Host other files
-
-1. At `/admin`, open **Files** and add a bucket, such as `images`.
-2. Open it and upload your files, into a folder if you like.
-3. Each file has an address that doesn't change, such as `/cdn/images/brand/logo.svg`.
-
-Any website can use these files. If you replace one, visitors can see the old copy until the bucket's cache time runs out, which is an hour unless you change it.
-
 ## Settings
 
-These are in `/opt/sunup/.env`. After a change, run `docker compose up -d` in `/opt/sunup`.
+| | Where they are | After a change |
+| --- | --- | --- |
+| Debian | `/etc/sunup/sunup.env` | Nothing. It works right away. |
+| Docker | `/opt/sunup/.env` | Run `docker compose up -d` in `/opt/sunup`. |
 
 | Setting | Required | What it does |
 | --- | --- | --- |
 | `APP_URL` | Yes | The site's public address, without a slash at the end. |
 | `ADMIN_PASSWORD` | Yes | At least 12 characters. Put it in single quotes if it has `$` or `#` in it. |
-| `SITE_NAME` | No | The name at the top of the site. |
+| `SITE_NAME` | No | The name at the top of your download pages. |
 | `FILES_URL` | No | A second address just for files. |
-| `TRUSTED_IP_HEADER` | No | The header your proxy puts the visitor's IP address in. Leave it empty if nothing is in front of SunUP. |
+| `TRUSTED_IP_HEADER` | No | The header your proxy puts the visitor's IP address in. It's `CF-Connecting-IP` for Cloudflare. Leave it empty if nothing is in front of SunUP. |
 | `MAX_UPLOAD_MB` | No | The largest file, in megabytes. The default is 2048. |
 | `GITHUB_TOKEN` | No | For private repositories, or more requests to GitHub. |
 | `SYNC_MINUTES` | No | How often to check GitHub. The default is 15. |
 | `MIRROR_LIMIT` | No | How many releases to copy from each repository. The default is 10. |
 
+To change a domain or the tunnel's IP on Debian, run the installer again with the new one. What you leave out is kept.
+
 ## Update SunUP
 
-Copies don't update themselves. Your settings, releases and files aren't touched by an update.
+The manager shows the version you have, and tells you when there's a newer one. To check, it reads the version number from this repository on GitHub. It sends nothing about you or your projects.
 
-- **From the one command, or on Proxmox:** run the [same command](#one-command) again.
-- **By hand:** run these in `/opt/sunup`:
+**Debian.** Run this as root:
 
-  ```sh
-  git pull
-  docker compose up -d --build
-  ```
+```sh
+curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install/debian.sh | bash
+```
 
-To hear about changes by email, select **Watch** at the top of this page on GitHub.
+**Docker.** Run the [same command](#1-set-up-your-server) you installed it with.
+
+Your settings, releases and files are kept.
 
 ## Back up
 
-Everything is in two places: the folder `/opt/sunup/data`, and your settings in `/opt/sunup/.env`.
+On Debian, everything is in `/var/lib/sunup`, and your settings are in `/etc/sunup`.
 
 ```sh
-cd /opt/sunup
-docker compose stop
-tar czf /root/sunup-backup.tar.gz data .env
-docker compose start
+systemctl stop sunup
+tar czf /root/sunup-backup.tar.gz -C / var/lib/sunup etc/sunup
+systemctl start sunup
 ```
 
 Keep a copy on another machine. It has your password in it.
+
+To restore it on a new server, run the installer there first. Then:
+
+```sh
+systemctl stop sunup
+tar xzf sunup-backup.tar.gz -C /
+systemctl start sunup
+```
+
+With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
-| The installer says Docker isn't running | On Proxmox, turn on the [two features](#on-proxmox) and restart the container. |
-| "Port is already allocated" | Something else uses port 8080. Give SunUP its own container, or stop the other program. |
-| Your address shows a Cloudflare error | Check the tunnel's service URL. It needs `http://`, the container's IP address and `:8080`. Then open that address from your own network. |
+| Your address shows a Cloudflare error | On your server, run `systemctl status sunup`. Then check that the tunnel is connected, and that its service URL starts with `http://` and ends with `:8080`. |
+| "403 Forbidden", and the tunnel is on another machine | Run the installer again with that machine's IP, as in [step 4](#2-add-a-tunnel). |
+| You can't open it by its IP address any more | That's on purpose. Once it has a domain, only the tunnel can reach it. |
+| Visitors have to sign in to download | The Access application covers the whole address. Set its path to `admin`. |
 | Signing in sends you back to the sign-in page | Open the exact address in `APP_URL`, with `https://`. |
 | "Admin sign-in is off" | `ADMIN_PASSWORD` is missing or shorter than 12 characters. |
 | "Too many attempts" when you've only tried once | SunUP sees every visitor as your proxy. Set `TRUSTED_IP_HEADER`. |
-| You forgot the password | It's in `/opt/sunup/.env`. |
+| You forgot the password | It's in the [settings file](#settings). |
 | A release isn't on the download page | It may be a draft, on another channel, or at less than 100% rollout. |
 | An app isn't offered an update | The release needs a file for its `os` and `arch`. Check its channel and rollout too. |
 | "This project only accepts signed files" | Publish from a terminal with `SUNUP_KEY` set, or clear the public signing key in the project's settings. |
 | A GitHub release is missing | See the result of the last sync in the project's settings. The tag has to be a version, and the release needs a file. |
 | The sync says GitHub answered 403 | Add a `GITHUB_TOKEN`. |
-| An upload is too large | Raise `MAX_UPLOAD_MB`. |
-
-To see what SunUP is doing, run `docker compose logs --tail 50` in `/opt/sunup`.
+| `curl: command not found`, or `404 Not Found` from `apt` | Run `apt update && apt install -y curl`, then the installer again. |
+| The installer says something else uses port 8080 | Give SunUP a container of its own. |
+| Docker says it isn't running, on Proxmox | On the Proxmox host, run `pct set <ID> --features nesting=1,keyctl=1` and restart the container. The Debian install doesn't need this. |
 
 ## Work on it locally
 
-You need PHP 8.3 or newer, with curl, mbstring, sodium and SQLite. There's nothing to install or build.
+You need PHP 8.2 or newer, with curl, mbstring, sodium and SQLite. There's nothing to install or build.
 
 ```sh
+git clone https://github.com/Chupp-Development-Works/SunUP-open
+cd SunUP-open
 export ADMIN_PASSWORD='a password for local use'
 php -S localhost:8080 -t public public/index.php
 php bin/console tick      # run the GitHub sync and cleanup now
 php tests/run.php
 ```
 
+These are for testing, so don't leave them running.
+
 ## Limits
 
-- **One sign-in.** There's a single admin password, with no separate accounts.
+- **Not for lots of large files through a tunnel.** Cloudflare restricts sending those when they're stored on your own server. Small apps are usually fine. For more, send `files.example.com` through a proxy of your own.
+- **Offline means offline.** If your server is down, so are your downloads.
 - **Files stay on your server.** There's no cloud storage yet, so your upload speed is the limit.
-- **If your server is down, so are your downloads.** Apps can't check for updates until it's back.
+- **One sign-in.** There's a single password, with no separate accounts.
 - **Download counts can be low.** A download that comes from a cache isn't counted.
 - **Pages are public.** Anyone who knows an address can open it.
 
@@ -445,4 +472,4 @@ SunUP is open source under the [GNU Affero General Public License, version 3](LI
 
 This is a summary. The license itself is what counts.
 
-Copyright (C) 2026 Chupp Development Works.
+The font is Hanken Grotesk, under the [SIL Open Font License](public/assets/sans-license.txt).

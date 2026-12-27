@@ -4,7 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 // PHP's built-in server (development only) needs to be told to serve static files itself.
-if (PHP_SAPI === 'cli-server' && preg_match('#^/(widget\.js|assets/[a-z.-]+)$#D', (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))) {
+if (PHP_SAPI === 'cli-server' && preg_match('#^/(widget\.js|assets/[a-z0-9.-]+)$#D', (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH))) {
     return false;
 }
 

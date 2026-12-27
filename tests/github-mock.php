@@ -1,6 +1,10 @@
 <?php
 // Stands in for api.github.com: php -S 127.0.0.1:PORT tests/github-mock.php
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($path === '/VERSION') {
+    echo "99.0.0\n";
+    return;
+}
 $base = 'http://' . $_SERVER['HTTP_HOST'];
 $tauri = base64_encode("untrusted comment: signature from tauri secret key\nRUQ=\n");
 $files = ['1' => 'linux build', '2' => 'windows build', '3' => $tauri, '4' => 'meta', '5' => 'beta build', '6' => 'damaged'];

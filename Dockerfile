@@ -5,7 +5,7 @@ COPY docker/fpm.conf /usr/local/etc/php-fpm.d/zzz-sunup.conf
 COPY docker/entrypoint.sh /usr/local/bin/sunup-start
 COPY . /app
 WORKDIR /app
-ENV DATA_DIR=/data ACCEL_REDIRECT=1
+ENV DATA_DIR=/data
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO /dev/null "http://127.0.0.1:8080/healthz" || exit 1

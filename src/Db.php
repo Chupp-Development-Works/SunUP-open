@@ -98,6 +98,10 @@ final class Db
         );
         CREATE TABLE login_failures (ip TEXT NOT NULL, at INTEGER NOT NULL);
         SQL,
+        <<<'SQL'
+        CREATE TABLE activity (id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+        SQL,
     ];
 
     public static function pdo(): PDO

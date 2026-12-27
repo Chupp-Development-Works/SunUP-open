@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 
-const SUNUP_VERSION = '0.1.1';
+define('SUNUP_VERSION', trim((string) file_get_contents(dirname(__DIR__) . '/VERSION')));
 
-foreach (['helpers', 'Db', 'Version', 'Platform', 'Storage', 'Releases', 'Buckets', 'Fleet', 'Auth', 'Feeds', 'GithubMirror', 'Markdown', 'Api', 'Site', 'Admin'] as $file) {
+foreach (['helpers', 'Db', 'Version', 'Platform', 'Storage', 'Releases', 'Buckets', 'Fleet', 'Auth', 'Activity', 'Updates', 'Feeds', 'GithubMirror', 'Markdown', 'Api', 'Site', 'Admin'] as $file) {
     require __DIR__ . "/$file.php";
 }
 
+load_settings(env('SUNUP_SETTINGS', '/etc/sunup/sunup.env'));
 date_default_timezone_set('UTC');
 error_reporting(E_ALL);
 ini_set('display_errors', PHP_SAPI === 'cli' ? '1' : '0');

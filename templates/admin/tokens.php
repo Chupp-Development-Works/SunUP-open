@@ -1,18 +1,24 @@
-<?php $csrf = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">' ?>
-<h1>API tokens</h1>
-<p class="muted">For the CLI and build pipelines.</p>
-<?php if ($newToken): ?><div class="flash ok"><p>Copy this now. It won't be shown again.</p><code class="wrap"><?= e($newToken) ?></code></div><?php endif ?>
+<div class="top">
+  <div><h1>API tokens</h1><p class="soft">Let your terminal or build pipeline publish for you. Give each one its own token, so you can cut off one without touching the rest.</p></div>
+  <button type="button" class="primary" data-open="add-token">Create token</button>
+</div>
+<?php if ($newToken): ?><div class="card pad" role="status"><p>Copy this now. It won't be shown again.</p><code class="secret"><?= e($newToken) ?></code></div><?php endif ?>
+<div class="card panel">
 <?php if ($tokens): ?>
-<div class="scroll"><table>
-  <thead><tr><th>Name</th><th>Can change</th><th>Last used</th><th></th></tr></thead>
+<table>
+  <thead><tr><th>Token</th><th>Can change</th><th>Last used</th><th>Added</th><th></th></tr></thead>
   <tbody><?php foreach ($tokens as $t): ?><tr>
-    <td><?= e($t['name']) ?></td><td><?= $t['project'] ? e($t['project']) . ' only' : 'Everything' ?></td><td><?= $t['last_used_at'] ? human_date($t['last_used_at']) : 'Never' ?></td>
-    <td><form method="post" action="/admin/tokens/delete"><?= $csrf ?><input type="hidden" name="id" value="<?= (int) $t['id'] ?>"><button class="link">Revoke</button></form></td>
+    <td><?= e($t['name']) ?></td><td><?= $t['project'] ? e($t['project']) : 'Everything' ?></td><td><?= $t['last_used_at'] ? human_date($t['last_used_at']) : '<span class="soft">Never</span>' ?></td><td><?= human_date($t['created_at']) ?></td>
+    <td><form method="post" action="/admin/tokens/delete" data-confirm="Revoke <?= e($t['name']) ?>? Whatever uses it stops working right away."><?= $csrf ?><input type="hidden" name="id" value="<?= (int) $t['id'] ?>"><button class="danger">Revoke</button></form></td>
   </tr><?php endforeach ?></tbody>
-</table></div>
-<?php endif ?>
-<form method="post" action="/admin/tokens/new" class="row"><?= $csrf ?>
-  <label>Name <input name="name" required placeholder="GitHub Actions" maxlength="80"></label>
-  <label>Can change <select name="project_id"><option value="">Everything</option><?php foreach ($projects as $p): ?><option value="<?= (int) $p['id'] ?>"><?= e($p['name']) ?> only</option><?php endforeach ?></select></label>
-  <button class="button">Create token</button>
-</form>
+</table>
+<?php else: ?><p class="empty">No tokens yet.</p><?php endif ?>
+</div>
+<dialog id="add-token" aria-labelledby="add-token-title">
+  <form method="post" action="/admin/tokens/new"><?= $csrf ?>
+    <h2 id="add-token-title">Create a token</h2>
+    <label>Name <input name="name" required placeholder="GitHub Actions" maxlength="80"></label>
+    <label>Can change <select name="project_id"><option value="">Everything</option><?php foreach ($projects as $p): ?><option value="<?= (int) $p['id'] ?>">Only <?= e($p['name']) ?></option><?php endforeach ?></select></label>
+    <div class="actions"><button type="button" data-close>Cancel</button><button class="primary">Create token</button></div>
+  </form>
+</dialog>

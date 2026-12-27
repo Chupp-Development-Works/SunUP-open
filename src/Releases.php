@@ -139,6 +139,22 @@ final class Releases
         }
         if ($set) {
             Db::run('UPDATE releases SET ' . implode(' = ?, ', array_keys($set)) . ' = ? WHERE id = ?', [...array_values($set), $release['id']]);
+            self::logUpdate($release, $set);
+        }
+    }
+
+    private static function logUpdate(array $release, array $set): void
+    {
+        $name = Db::value('SELECT name FROM projects WHERE id = ?', [$release['project_id']]) . ' ' . $release['version'];
+        $rollout = $set['rollout'] ?? (int) $release['rollout'];
+        if (isset($set['status'])) {
+            Activity::add(match (true) {
+                $set['status'] === 'yanked' => "Pulled $name",
+                $release['status'] === 'yanked' => "Restored $name",
+                default => "Published $name" . ($rollout < 100 ? " to $rollout%" : ''),
+            });
+        } elseif ($release['status'] === 'live' && $rollout !== (int) $release['rollout']) {
+            Activity::add("Set $name to $rollout%");
         }
     }
 
@@ -231,7 +247,9 @@ final class Releases
     public static function delete(array $release): void
     {
         Db::tx(function () use ($release): void {
+            $name = Db::value('SELECT name FROM projects WHERE id = ?', [$release['project_id']]);
             Db::run('DELETE FROM releases WHERE id = ?', [$release['id']]);
+            Activity::add("Deleted $name {$release['version']}");
             Storage::release(array_column($release['assets'], 'sha256'));
         });
     }
@@ -241,6 +259,7 @@ final class Releases
         Db::tx(function () use ($project): void {
             $hashes = array_column(Db::all('SELECT a.sha256 FROM assets a JOIN releases r ON r.id = a.release_id WHERE r.project_id = ?', [$project['id']]), 'sha256');
             Db::run('DELETE FROM projects WHERE id = ?', [$project['id']]);
+            Activity::add("Deleted the project {$project['name']}");
             Storage::release($hashes);
         });
     }

@@ -16,6 +16,19 @@ function env(string $key, string $default = ''): string
     return $value === false || $value === '' ? $default : $value;
 }
 
+/** The Debian service keeps its settings in a file. Docker passes them in the environment, which wins. */
+function load_settings(string $file): void
+{
+    if (!is_readable($file)) {
+        return;
+    }
+    foreach (file($file, FILE_IGNORE_NEW_LINES) as $line) {
+        if (preg_match('/^([A-Z][A-Z0-9_]*)=(.*)$/', trim($line), $m) && getenv($m[1]) === false) {
+            putenv($m[1] . '=' . preg_replace('/^([\'"])(.*)\\1$/', '$2', trim($m[2])));
+        }
+    }
+}
+
 function app_url(string $path = ''): string
 {
     return rtrim(env('APP_URL', 'http://localhost:8080'), '/') . $path;

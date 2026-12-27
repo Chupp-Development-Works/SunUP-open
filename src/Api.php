@@ -36,6 +36,7 @@ final class Api
             Auth::requireWrite();
             $bucket = Buckets::find($p[1]);
             if ($method === 'POST') {
+                set_time_limit(0); // hashing a multi-gigabyte upload takes a while
                 $body = self::body();
                 $file = Storage::finish(input($body, 'upload_id'), input($body, 'sha256'));
                 json_out(['url' => Buckets::put($bucket, input($body, 'path', $file['filename']), $file), 'sha256' => $file['sha256']], 201);
