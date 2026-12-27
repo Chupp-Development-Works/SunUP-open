@@ -123,6 +123,11 @@ function clean_filename(string $name): string
     return $name;
 }
 
+function is_web_address(string $url): bool
+{
+    return preg_match('#^https?://#i', $url) === 1 && filter_var($url, FILTER_VALIDATE_URL) !== false;
+}
+
 /** Text color that stays readable on the given accent. */
 function on_accent(string $hex): string
 {

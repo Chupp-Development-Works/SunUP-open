@@ -17,6 +17,8 @@ $status = $release['status'];
 <?php endif ?>
 </div>
 
+<div class="with-side">
+<div class="stack">
 <div class="card">
   <header><h2>Files</h2></header>
 <?php if ($release['assets']): ?>
@@ -52,14 +54,25 @@ $status = $release['status'];
 </div>
 
 <form method="post" action="<?= e($base) ?>" class="card pad" id="details"><?= $csrf ?>
-  <h2>Details</h2>
-  <label>Release notes <textarea name="notes" rows="9"><?= e($release['notes']) ?></textarea><span class="hint">You can use Markdown headings, lists, bold, links and code.</span></label>
-  <label>Channel <select name="channel"><?php foreach (Releases::CHANNELS as $c): ?><option value="<?= $c ?>"<?= $c === $release['channel'] ? ' selected' : '' ?>><?= ucfirst($c) ?></option><?php endforeach ?></select></label>
-  <label>Rollout, percent of installs <input type="number" name="rollout" min="0" max="100" required value="<?= (int) $release['rollout'] ?>"><span class="hint">Below 100, only apps that send an install ID can get it, and it stays off the public page.</span></label>
+  <h2><label for="notes">Release notes</label></h2>
+  <label class="bare"><textarea id="notes" name="notes" rows="12"><?= e($release['notes']) ?></textarea><span class="hint">You can use Markdown headings, lists, bold, links and code.</span></label>
   <div class="actions"><button><?= $status === 'draft' ? 'Save draft' : 'Save' ?></button></div>
 </form>
-
-<div><button type="button" class="danger" data-open="delete-release">Delete release</button></div>
+</div>
+<div class="stack">
+<div class="card pad">
+  <h2>Who gets it</h2>
+  <label>Channel <select name="channel" form="details"><?php foreach (Releases::CHANNELS as $c): ?><option value="<?= $c ?>"<?= $c === $release['channel'] ? ' selected' : '' ?>><?= ucfirst($c) ?></option><?php endforeach ?></select></label>
+  <label>Rollout, percent of installs <input type="number" name="rollout" form="details" min="0" max="100" required value="<?= (int) $release['rollout'] ?>"><span class="hint">Below 100, only apps that send an install ID can get it, and it stays off the public page.</span></label>
+  <div class="actions"><button form="details"><?= $status === 'draft' ? 'Save draft' : 'Save' ?></button></div>
+</div>
+<div class="card pad">
+  <h2>Delete this release</h2>
+  <p class="soft">Removes its files for good.<?= $status === 'live' ? ' To stop a bad version, pull it instead.' : '' ?></p>
+  <div><button type="button" class="danger" data-open="delete-release">Delete release</button></div>
+</div>
+</div>
+</div>
 <dialog id="delete-release" aria-labelledby="delete-release-title">
   <form method="post" action="<?= e($base) ?>/delete"><?= $csrf ?>
     <h2 id="delete-release-title">Delete <?= e($release['version']) ?>?</h2>

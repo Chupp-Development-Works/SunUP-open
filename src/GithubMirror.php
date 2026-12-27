@@ -6,7 +6,7 @@ final class GithubMirror
 {
     public static function runDue(): void
     {
-        $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - max(1, (int) env('SYNC_MINUTES', '15')) * 60);
+        $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - max(1, (int) env('SYNC_MINUTES', '10')) * 60);
         $due = Db::all("SELECT * FROM projects WHERE github_repo <> '' AND (sync_requested = 1 OR last_sync_at IS NULL OR last_sync_at < ?)", [$cutoff]);
         Activity::$who = 'GitHub mirror';
         foreach ($due as $project) {

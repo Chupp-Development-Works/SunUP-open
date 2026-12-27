@@ -5,7 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 /*
- * tick   run every minute: GitHub sync when due, cleanup, and a daily look for a newer version
+ * tick   run every minute: GitHub sync when due, cleanup, and a look for a newer version
  * token  create an API token that can change everything: bin/console token "CI"
  * use-password  stop using Cloudflare to sign in, if you can't get into the manager any more
  */
@@ -25,7 +25,7 @@ switch ($argv[1] ?? '') {
         Storage::dropStaleUploads();
         Fleet::prune();
         Activity::prune();
-        Updates::checkDaily();
+        Updates::checkWhenDue();
         break;
     case 'token':
         echo Auth::createToken($argv[2] ?? 'console', null) . "\n";

@@ -23,26 +23,18 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
 <aside>
   <a class="brand" href="/admin"><img src="/assets/icon.svg" alt=""> SunUP</a>
   <nav aria-label="Manager">
-<?php foreach (['overview' => ['/admin', 'Overview'], 'projects' => ['/admin/projects', 'Projects'], 'buckets' => ['/admin/buckets', 'Files'], 'tokens' => ['/admin/tokens', 'API tokens']] as $key => [$href, $label]): ?>
+<?php foreach (['overview' => ['/admin', 'Overview'], 'projects' => ['/admin/projects', 'Projects'], 'buckets' => ['/admin/buckets', 'Files'], 'look' => ['/admin/look', 'Look'], 'tokens' => ['/admin/tokens', 'API tokens']] as $key => [$href, $label]): ?>
     <a href="<?= $href ?>"<?= $section === $key ? ' aria-current="page"' : '' ?>><?= $label ?></a>
 <?php endforeach ?>
   </nav>
   <div class="side-end">
-<?php if ($newer): ?>
-    <a class="update" href="/admin/update">Update to <?= e($newer) ?></a>
-<?php endif ?>
+    <a class="update" href="/admin/update"<?= $newer ? '' : ' hidden' ?>>Update to <span><?= e($newer) ?></span></a>
     <a class="open" href="/" target="_blank">Open download page</a>
     <a class="version" href="/admin/update">Version <?= e(SUNUP_VERSION) ?></a>
     <details class="me bell">
       <summary><span class="face"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.5 5-1.5 5h11S12 9.500 12 6a4 4 0 0 0-4-4zM6.500 13.500a1.600 1.600 0 0 0 3 0"/></svg></span><span class="who-am-i">Activity</span></summary>
       <div class="menu">
-<?php if ($activity): ?>
-        <ol>
-<?php foreach ($activity as $a): ?>
-          <li><?= e($a['what']) ?><div class="soft"><?= e($a['who']) ?>, <time datetime="<?= e($a['at']) ?>"><?= gmdate('M j, H:i', (int) strtotime($a['at'])) ?> UTC</time></div></li>
-<?php endforeach ?>
-        </ol>
-<?php else: ?><p class="soft">Changes you make show up here.</p><?php endif ?>
+<?php $entries = $activity; require __DIR__ . '/activity.php' ?>
       </div>
     </details>
     <details class="me">

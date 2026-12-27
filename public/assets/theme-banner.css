@@ -1,0 +1,28 @@
+/* The download in a full-width band */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #131217);
+  --card: light-dark(#ffffff, #131217);
+  --ink: light-dark(#1d1a26, #eeecf4);
+  --soft: light-dark(#625d70, #a7a2b5);
+  --line: light-dark(#e0dde8, #322f3c);
+  --accent: light-dark(#4b3b8f, #44357f);
+  --on-accent: #ffffff;
+  --font: var(--sans);
+  --heading-font: var(--sans);
+  --radius: 8px;
+  --width: 1080px;
+}
+.lead { background: var(--accent); color: var(--on-accent); }
+.lead .lede, .lead .muted { color: inherit; opacity: .85; }
+.lead .button { background: var(--on-accent); color: var(--accent); }
+.lead .button:focus-visible { outline-color: var(--on-accent); }
+.hero { padding-block: 48px 60px; }
+.hero h1 { font-size: clamp(2.4rem, 6.5vw, 4.4rem); }
+.rest { padding-top: 40px; gap: 44px; }
+.box, .projects a { background: none; padding: 0; border-radius: 0; }
+.box > h2 { font-size: 1.4rem; }
+.projects { gap: 0; }
+.projects a { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.projects li:first-child a { padding-top: 0; }
+.settings form { background: none; }

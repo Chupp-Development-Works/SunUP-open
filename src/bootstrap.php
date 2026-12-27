@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 define('SUNUP_VERSION', trim((string) file_get_contents(dirname(__DIR__) . '/VERSION')));
 
-foreach (['helpers', 'Db', 'Version', 'Platform', 'Storage', 'Releases', 'Buckets', 'Fleet', 'Meta', 'CloudflareAccess', 'Auth', 'Activity', 'Updates', 'Feeds', 'GithubMirror', 'Markdown', 'Api', 'Site', 'Admin'] as $file) {
+foreach (['helpers', 'Db', 'Version', 'Platform', 'Storage', 'Releases', 'Buckets', 'Fleet', 'Meta', 'CloudflareAccess', 'Auth', 'Activity', 'Updates', 'Look', 'Downloads', 'Feeds', 'GithubMirror', 'Markdown', 'Api', 'Site', 'Admin'] as $file) {
     require __DIR__ . "/$file.php";
 }
 

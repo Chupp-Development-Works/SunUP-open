@@ -48,7 +48,7 @@ function http(string $method, string $path, mixed $body = null, array $headers =
     $out = [];
     if (is_array($body) && $json) {
         $body = json_encode($body);
-    } elseif (is_array($body)) {
+    } elseif (is_array($body) && !array_filter($body, fn ($v) => $v instanceof CURLFile)) {
         $body = http_build_query($body);
     }
     curl_setopt_array($ch, [
@@ -283,9 +283,11 @@ check('add project', $form('/admin/projects/new', ['slug' => 'made', 'name' => '
 check('names are escaped', str_contains(http('GET', '/made')['body'], '&lt;b&gt;Made') && !str_contains(http('GET', '/made')['body'], '<b>Made'));
 check('reserved address', $form('/admin/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/admin/projects");
 $form('/admin/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
-check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '#2f6f5e');
+check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '');
 $form('/admin/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
-check('settings saved', Releases::project('made')['github_repo'] === 'a/b');
+check('settings saved', Releases::project('made')['github_repo'] === 'a/b' && Releases::project('made')['accent'] === '');
+$form('/admin/projects/made/settings', ['name' => 'Made', 'own_accent' => '1', 'accent' => '#FF8800', 'listed' => '1']);
+check('a project can have its own color', Releases::project('made')['accent'] === '#ff8800' && str_contains(http('GET', '/made')['body'], ':root{--accent:#ff8800;--on-accent:#111111}'));
 check('delete needs the name', $form('/admin/projects/made/delete', ['confirm' => 'no'], '/admin/projects/made') === "$url/admin/projects/made" && Releases::project('made')['slug'] === 'made');
 $form('/admin/projects/made/delete', ['confirm' => 'made']);
 check('project deleted', !Db::value("SELECT 1 FROM projects WHERE slug = 'made'"));
@@ -295,10 +297,95 @@ check('release deleted with its blob', http('GET', $dl)['status'] === 404 && !is
 check('errors return to the form, never to another site', $form('/admin/projects/new', ['slug' => 'admin'], '@evil.example/x') === "$url/admin");
 $log = array_column(Activity::latest(), 'who', 'what');
 check('activity names who did it', ($log['Pulled App 1.1.0'] ?? '') === 'test' && ($log['Published Mirror 1.0.0'] ?? '') === 'GitHub mirror' && ($log['Deleted the project Made'] ?? '') === 'Manager' && isset($log['Published App 1.1.0 to 30%'], $log['Set App 1.1.0 to 60%'], $log['Added web/copy.svg']), $log);
-check('update check', $form('/admin/update', []) === "$url/admin/update" && Updates::newer() === '99.0.0' && str_contains(http('GET', '/admin', null, $cookie)['body'], 'Update to 99.0.0'));
+check('update check', $form('/admin/update', []) === "$url/admin/update" && Updates::newer() === '99.0.0' && str_contains(http('GET', '/admin', null, $cookie)['body'], 'Update to <span>99.0.0</span>'));
+check('open pages can ask for the new version', http('GET', '/admin/update/newer', null, $cookie)['json'] === ['version' => '99.0.0'] && http('GET', '/admin/update/newer')['status'] === 303);
+Meta::set('latest_version', '');
+Meta::set('latest_tried_at', gmdate('Y-m-d\TH:i:s\Z', time() - 540));
+Updates::checkWhenDue();
+$early = Updates::newer();
+Meta::set('latest_tried_at', gmdate('Y-m-d\TH:i:s\Z', time() - 600));
+Updates::checkWhenDue();
+check('looks for a new version every ten minutes', $early === null && Updates::newer() === '99.0.0');
+
+// Downloads per day
+$before = Downloads::perDay();
+$appId = (int) Releases::project('app')['id'];
+$perApp = array_sum(Downloads::perDay($appId));
+$asset = Db::one("SELECT r.version, a.filename FROM assets a JOIN releases r ON r.id = a.release_id WHERE r.project_id = ? AND r.status = 'live' LIMIT 1", [$appId]);
+$file = '/dl/app/' . rawurlencode($asset['version']) . '/' . rawurlencode($asset['filename']);
+http('GET', $file);
+http('GET', $file, null, ['Range: bytes=5-']);
+$after = Downloads::perDay();
+check('downloads count by day', count($after) === 30 && array_key_last($after) === gmdate('Y-m-d') && end($after) === end($before) + 1 && array_sum(Downloads::perDay($appId)) === $perApp + 1, [end($before), end($after)]);
+Db::insert('download_days', ['project_id' => $appId, 'day' => gmdate('Y-m-d', time() - 86400 * 40), 'n' => 500]);
+check('older days stay out of the chart', Downloads::perDay() === $after && str_contains(http('GET', '/admin', null, $cookie)['body'], 'class="mark"'));
+preg_match('/class="ticks"[^>]*><span>([\d,]+)</', Admin::chart(['2026-01-01' => 0, '2026-01-02' => 64]), $m);
+check('chart tops out at a round number', $m[1] === '80');
+
+// The Look tab
+$look = fn (array $f) => $form('/admin/look', $f + ['theme' => 'split', 'name' => 'Shop <b>', 'accent' => '#ffcc33', 'visitor_themes' => '1'], '/admin/look');
+$upload = function (string $path, string $file, array $f) use ($csrf, $cookie, $url): array {
+    return http('POST', $path, $f + ['csrf' => $csrf, 'theme' => 'split', 'name' => 'Shop <b>', 'logo' => new CURLFile($file, 'image/png', 'logo.png')], [...$cookie, "Referer: $url/admin/look"], false);
+};
+check('page look', http('GET', '/admin/look', null, $cookie)['status'] === 200);
+$look(['use_accent' => '1', 'description' => 'Ours & yours', 'home' => 'https://www.shop.example/x', 'footer' => '<i>Bye</i>', 'manage_link' => '1', 'css' => '.box { color: red }']);
+$home = http('GET', '/');
+check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], 'href="/admin"') && str_contains($home['body'], '/theme-split.css') && str_contains($home['body'], '--accent:#ffcc33;--on-accent:#111111}.box { color: red }</style>'));
+check('the credit always shows', str_contains($home['body'], 'Powered by SunUP') && str_contains(http('GET', '/app')['body'], 'Powered by SunUP'));
+check('the button on other websites follows', preg_match('/^#[0-9a-f]{6}$/D', http('GET', '/api/v1/projects/mirror')['json']['project']['accent'] ?? '') === 1 && Look::buttonColor(['accent' => '']) === '#ffcc33' && Look::buttonColor(['accent' => '#123456']) === '#123456');
+foreach (['no such theme' => ['theme' => '../style'], 'no name' => ['name' => ''], 'a script as the website' => ['home' => 'javascript:alert(1)'], 'a color that is not one' => ['use_accent' => '1', 'accent' => 'red;}'], 'CSS that ends the style tag' => ['css' => 'a{}</STYLE><script>'], 'too much CSS' => ['css' => str_repeat('a', 20001)]] as $what => $bad) {
+    $look($bad);
+    check("look refuses $what", Look::saved()['theme'] === 'split' && Look::saved()['name'] === 'Shop <b>' && Look::saved()['home'] === 'https://www.shop.example/x' && Look::saved()['accent'] === '#ffcc33' && Look::saved()['css'] === '.box { color: red }');
+}
+check('a refused form keeps what was typed', str_contains(http('GET', '/admin/look', null, $cookie)['body'], str_repeat('a', 20001)) && !str_contains(http('GET', '/admin/look', null, $cookie)['body'], str_repeat('a', 20001)));
+$png = "$dir/logo.png";
+file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+$r = $upload('/admin/look/preview', $png, ['name' => 'Not yet']);
+$seen = http('GET', '/admin/look/preview?page=app', null, $cookie);
+check('live view shows changes before they are saved', $r['json'] === ['problem' => ''] && str_contains($seen['body'], 'Not yet') && str_contains($seen['body'], 'src="data:image/png;base64,') && str_contains($seen['headers']['content-security-policy'], "frame-ancestors 'self'"));
+check('visitors do not see them', !str_contains(http('GET', '/app')['body'], 'Not yet') && str_contains(http('GET', '/app')['headers']['content-security-policy'], "frame-ancestors 'none'") && http('GET', '/admin/look/preview')['status'] === 303);
+check('live view names a problem', http('POST', '/admin/look/preview', ['csrf' => $csrf, 'theme' => 'split'], $cookie, false)['json'] === ['problem' => 'Enter a name.']);
+check('live view has an example', str_contains(http('GET', '/admin/look/preview?page=_example', null, $cookie)['body'], 'Example app'));
+$upload('/admin/look', $png, ['visitor_themes' => '1']);
+$logo = http('GET', '/_logo');
+check('logo saved', $logo['headers']['content-type'] === 'image/png' && $logo['body'] === file_get_contents($png) && str_contains(http('GET', '/')['body'], '/_logo?v='));
+file_put_contents("$dir/fake.png", '<html><script>alert(1)</script>');
+$upload('/admin/look', "$dir/fake.png", []);
+file_put_contents("$dir/huge.png", file_get_contents($png) . str_repeat('x', 200 * 1024));
+$upload('/admin/look', "$dir/huge.png", []);
+check('bad logos refused', http('GET', '/_logo')['body'] === file_get_contents($png));
+file_put_contents("$dir/logo.svg", '<?xml version="1.0"?><!-- hi --><svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+$upload('/admin/look', "$dir/logo.svg", ['visitor_themes' => '1']);
+$logo = http('GET', '/_logo');
+check('an SVG logo cannot run scripts', $logo['headers']['content-type'] === 'image/svg+xml' && str_contains($logo['headers']['content-security-policy'], "default-src 'none'") && str_contains($logo['headers']['content-security-policy'], 'sandbox'));
+$look(['remove_logo' => '1']);
+check('logo removed', http('GET', '/_logo')['status'] === 404 && !str_contains(http('GET', '/')['body'], '/_logo'));
+$mine = ['Cookie: sunup_theme=journal; sunup_mode=dark'];
+check('visitors can pick their own', str_contains(http('GET', '/', null, $mine)['body'], '/theme-journal.css') && str_contains(http('GET', '/', null, $mine)['body'], ':root{color-scheme:dark}') && str_contains(http('GET', '/', null, ['Cookie: sunup_theme=../x; sunup_mode=}'])['body'], '/theme-split.css'));
+$r = http('POST', '/_settings', ['theme' => 'journal', 'mode' => 'dark', 'back' => '//evil.example'], [], false);
+check('their choice is a cookie, and never leads off this site', $r['headers']['location'] === "$url/" && str_contains($r['headers']['set-cookie'], 'sunup_mode=dark'), $r['headers']);
+$look(['visitor_themes' => '0']);
+check('unless that is turned off', str_contains(http('GET', '/', null, $mine)['body'], '/theme-split.css') && !str_contains(http('GET', '/')['body'], '/_settings'));
+check('look changes are in the activity', in_array('Changed the look: visitor settings', array_column(Activity::latest(), 'what'), true));
+foreach (array_keys(Look::THEMES) as $theme) {
+    check("theme $theme sets every variable", !array_diff(array_keys(Look::VARIABLES), array_keys(Look::values($theme))) && http('GET', "/assets/theme-$theme.css")['status'] === 200);
+}
 file_put_contents("$dir/settings.env", "# comment\nSUNUP_TEST_A='x \$y #z'\nSUNUP_TEST_B=plain\nAPP_URL=ignored\n");
 load_settings("$dir/settings.env");
 check('settings file', env('SUNUP_TEST_A') === 'x $y #z' && env('SUNUP_TEST_B') === 'plain' && env('APP_URL') === $url);
+// A second address that's only for files
+if (!$external) {
+    putenv('FILES_URL=http://127.0.0.1:18082');
+    $serve('127.0.0.1:18082', ['-t', 'public', 'public/index.php']);
+    putenv('FILES_URL=');
+    usleep(700000);
+    $files = 'http://127.0.0.1:18082';
+    $r = http('GET', "$files/");
+    check('the files address by itself leads to the download pages', $r['status'] === 302 && $r['headers']['location'] === "$url/", $r['headers']);
+    check('it still serves files', http('GET', $files . $file)['status'] === 200 && http('GET', "$files/healthz")['json'] === ['ok' => true]);
+    $r = http('GET', "$files/admin");
+    check('but no pages, and never the manager', $r['status'] === 404 && str_contains($r['body'], "href=\"$url/\"") && http('GET', "$files/app")['status'] === 404 && http('GET', "$files/api/v1/projects/app")['status'] === 404);
+}
 // Cloudflare Access as the only sign-in
 $rsa = openssl_pkey_new(['private_key_bits' => 2048]);
 $stranger = openssl_pkey_new(['private_key_bits' => 2048]);

@@ -102,6 +102,16 @@ final class Db
         CREATE TABLE activity (id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
         SQL,
+        // The old default color was never a choice. Empty means "use the site's color".
+        <<<'SQL'
+        CREATE TABLE download_days (
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            day TEXT NOT NULL,
+            n INTEGER NOT NULL,
+            PRIMARY KEY (project_id, day)
+        ) WITHOUT ROWID;
+        UPDATE projects SET accent = '' WHERE accent = '#2f6f5e';
+        SQL,
     ];
 
     public static function pdo(): PDO

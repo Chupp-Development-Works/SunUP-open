@@ -1,10 +1,24 @@
-<h1 class="page-title">Software</h1>
-<?php if (!$projects): ?><p class="muted">Nothing has been published here yet.</p><?php endif ?>
+<main>
+<div class="lead"><div class="in">
+<?php require __DIR__ . '/site-top.php' ?>
+<section class="hero"><div>
+  <h1><?= e($look['name']) ?></h1>
+  <?php if ($look['description'] !== ''): ?><p class="lede"><?= nl2br(e($look['description'])) ?></p><?php endif ?>
+</div></section>
+</div></div>
+<div class="rest">
+<?php if ($projects): ?>
 <ul class="projects">
 <?php foreach ($projects as $p): ?>
   <li><a href="/<?= e($p['slug']) ?>">
-    <span><strong><?= e($p['name']) ?></strong><span class="muted"><?= e($p['tagline']) ?></span></span>
-    <span class="mono"><?= $p['latest'] ? e($p['latest']['version']) : 'Not released' ?></span>
+    <span><strong><?= e($p['name']) ?></strong><?php if ($p['tagline'] !== ''): ?><span class="muted"><?= e($p['tagline']) ?></span><?php endif ?></span>
+    <?= $p['latest'] ? '<span class="mono">' . e($p['latest']['version']) . '</span>' : '<span class="muted">Not released</span>' ?>
   </a></li>
 <?php endforeach ?>
 </ul>
+<?php else: ?>
+<p class="muted">Nothing has been published here yet.</p>
+<?php endif ?>
+<?php require __DIR__ . '/site-foot.php' ?>
+</div>
+</main>

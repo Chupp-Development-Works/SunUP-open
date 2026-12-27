@@ -10,27 +10,73 @@ final class Site
             !$p => self::home(),
             $p[0] === 'dl' && count($p) === 4 => self::download($p[1], $p[2], $p[3]),
             $p[0] === 'cdn' && count($p) >= 3 => self::bucketFile($p[1], implode('/', array_slice($p, 2))),
+            $p === ['_logo'] => Look::sendLogo(),
             $p === ['healthz'] => json_out(['ok' => (bool) Db::value('SELECT 1')]),
             count($p) === 1 && valid_slug($p[0]) => self::project($p[0]),
             default => throw new HttpError(404, 'There is nothing at this address.'),
         };
     }
 
+    /** True while drawing a page for the manager's live view. */
+    private static bool $inManager = false;
+
     public static function render(string $template, array $vars, int $status = 200): never
     {
+        $isAdmin = str_starts_with($template, 'admin/');
         $nonce = base64_encode(random_bytes(12));
+        $csp = [
+            "default-src 'none'", "connect-src 'self'", "script-src 'self'", "style-src 'self' 'nonce-$nonce'", "font-src 'self'", "form-action 'self'", "base-uri 'none'",
+            // Custom CSS may use pictures from this server's own buckets.
+            "img-src 'self' data:" . (has_separate_files_host() ? ' ' . files_url() : ''),
+            'frame-ancestors ' . (self::$inManager ? "'self'" : "'none'"),
+        ];
+        if ($isAdmin) {
+            $csp[] = "frame-src 'self'";
+        }
         http_response_code($status);
         header('Content-Type: text/html; charset=utf-8');
-        header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; connect-src 'self'; script-src 'self'; style-src 'self' 'nonce-$nonce'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header('Content-Security-Policy: ' . implode('; ', $csp));
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: same-origin');
-        $vars += ['title' => '', 'accent' => '#2f6f5e'];
+        $vars += ['title' => '', 'look' => $isAdmin ? Look::saved() : Look::current()];
         extract($vars, EXTR_SKIP);
         ob_start();
         require dirname(__DIR__) . "/templates/$template.php";
         $content = ob_get_clean();
-        require dirname(__DIR__) . '/templates/' . (str_starts_with($template, 'admin/') ? 'admin/layout.php' : 'layout.php');
+        require dirname(__DIR__) . '/templates/' . ($isAdmin ? 'admin/layout.php' : 'layout.php');
         exit;
+    }
+
+    /** A public page for the manager's live view: the front page, a project, or an example when there's nothing to show yet. */
+    public static function preview(string $page): never
+    {
+        self::$inManager = true;
+        match ($page) {
+            '' => self::home(),
+            '_example' => self::example(),
+            default => self::project($page),
+        };
+    }
+
+    private static function example(): never
+    {
+        $file = fn (string $name, string $os, string $arch, int $size) => ['filename' => $name, 'os' => $os, 'arch' => $arch, 'size' => $size, 'sha256' => hash('sha256', $name)];
+        $release = fn (string $version, int $daysAgo, string $notes) => [
+            'version' => $version, 'channel' => 'stable', 'status' => 'live', 'notes' => $notes, 'yank_message' => '', 'published_at' => gmdate('Y-m-d\TH:i:s\Z', time() - $daysAgo * 86400),
+            'assets' => [
+                $file("example-$version-setup.exe", 'windows', 'x64', 48_300_000), $file("example-$version.dmg", 'macos', 'arm64', 52_100_000),
+                $file("example-$version-x86_64.AppImage", 'linux', 'x64', 57_800_000),
+            ],
+        ];
+        $releases = [
+            $release('1.2.0', 3, "- Opens large files twice as fast\n- Adds a dark mode\n- Fixes a crash when the network drops"),
+            $release('1.1.0', 31, "- Adds search\n- Remembers the size of the window"),
+            $release('1.0.0', 74, 'The first release.'),
+        ];
+        self::render('project', [
+            'title' => 'Example app', 'project' => ['slug' => '_example', 'name' => 'Example app', 'tagline' => 'What a project looks like once it has a release.', 'homepage' => '', 'accent' => '', 'public_key' => ''],
+            'channel' => 'stable', 'channels' => ['stable'], 'releases' => $releases, 'latest' => $releases[0], 'os' => 'windows', 'primary' => $releases[0]['assets'][0],
+        ]);
     }
 
     public static function error(int $status, string $message): never
@@ -44,6 +90,8 @@ final class Site
         foreach ($projects as &$project) {
             $project['latest'] = Releases::pick($project, 'stable')[0] ?? null;
         }
+        header('Vary: Cookie');
+        header('Cache-Control: private, max-age=0, must-revalidate');
         self::render('home', ['projects' => $projects]);
     }
 
@@ -57,10 +105,10 @@ final class Site
         $releases = array_values(array_filter(Releases::visible((int) $project['id'], $channel, ['live', 'yanked']), $everyone));
         $latest = array_values(array_filter($releases, fn (array $r) => $r['status'] === 'live'))[0] ?? null;
         [$os, $arch] = self::visitorPlatform();
-        header('Vary: User-Agent');
-        header('Cache-Control: private, max-age=60');
+        header('Vary: User-Agent, Cookie');
+        header('Cache-Control: private, max-age=0, must-revalidate');
         self::render('project', [
-            'title' => $project['name'], 'accent' => $project['accent'], 'project' => $project, 'channel' => $channel,
+            'title' => $project['name'], 'project' => $project, 'channel' => $channel,
             'releases' => $releases, 'latest' => $latest, 'os' => $os,
             'primary' => $latest && $os !== '' ? (Platform::bestAsset($latest['assets'], $os, $arch) ?? Platform::bestAsset($latest['assets'], $os)) : null,
             'channels' => array_column(Db::all("SELECT DISTINCT channel FROM releases WHERE project_id = ? AND status = 'live' AND rollout = 100", [$project['id']]), 'channel'),
@@ -109,7 +157,7 @@ final class Site
         }
         // Resumed transfers send further Range requests; only the first one is a download.
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && preg_match('/^(bytes=0-.*)?$/D', $_SERVER['HTTP_RANGE'] ?? '')) {
-            Db::run('UPDATE assets SET downloads = downloads + 1 WHERE id = ?', [$asset['id']]);
+            Downloads::count((int) $project['id'], (int) $asset['id']);
         }
         // Five minutes, so a pulled release stops being served from caches quickly.
         Storage::send($asset['sha256'], 'application/octet-stream', 'public, max-age=300', $asset['filename']);

@@ -2,6 +2,7 @@
 <div class="top">
   <div><a class="back" href="/admin/buckets">Files</a><h1><?= e($bucket['name']) ?></h1></div>
 </div>
+<div class="with-side">
 <div class="card">
 <?php if ($files): ?>
   <div class="panel"><table>
@@ -27,12 +28,24 @@
     <p class="upload-status" role="status"></p>
   </form>
 </div>
-<form method="post" action="<?= $base ?>" class="card pad narrow"><?= $csrf ?>
+<div class="stack">
+<div class="card pad">
+  <h2>Its address</h2>
+  <code class="secret"><?= e(Buckets::url($bucket['name'], '')) ?></code>
+  <p class="hint">Each file is at this address, followed by its folder and name.</p>
+</div>
+<form method="post" action="<?= $base ?>" class="card pad"><?= $csrf ?>
   <h2>Caching</h2>
   <label>Seconds browsers may keep a file <input type="number" name="max_age" min="0" max="31536000" required value="<?= (int) $bucket['max_age'] ?>"><span class="hint">A replaced file can look old for this long.</span></label>
   <div class="actions"><button>Save</button></div>
 </form>
-<div><button type="button" class="danger" data-open="delete-bucket">Delete bucket</button></div>
+<div class="card pad">
+  <h2>Delete this bucket</h2>
+  <p class="soft">Removes every file in it for good.</p>
+  <div><button type="button" class="danger" data-open="delete-bucket">Delete bucket</button></div>
+</div>
+</div>
+</div>
 <dialog id="delete-bucket" aria-labelledby="delete-bucket-title">
   <form method="post" action="<?= $base ?>/delete"><?= $csrf ?>
     <h2 id="delete-bucket-title">Delete <?= e($bucket['name']) ?>?</h2>

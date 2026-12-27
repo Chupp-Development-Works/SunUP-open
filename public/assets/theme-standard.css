@@ -1,0 +1,15 @@
+/* A clear page, with a card for each part */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eef2f1, #101716);
+  --card: light-dark(#ffffff, #19211f);
+  --ink: light-dark(#14211e, #e8eeec);
+  --soft: light-dark(#53635f, #9dada8);
+  --line: light-dark(#d9e1df, #2d3936);
+  --accent: light-dark(#2f6f5e, #37806c);
+  --on-accent: #ffffff;
+  --font: var(--sans);
+  --heading-font: var(--sans);
+  --radius: 14px;
+  --width: 1000px;
+}

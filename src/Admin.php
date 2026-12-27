@@ -83,6 +83,42 @@ final class Admin
         return "<span class=\"state $class\">$text</span>";
     }
 
+    /** Downloads per day as bars, with the numbers as a table underneath. $days comes from Downloads::perDay(). */
+    public static function chart(array $days): string
+    {
+        // The next round number up: 1 to 5, 6, 8, 10, 20 and so on.
+        $size = 10 ** max(0, strlen((string) max($days)) - 1);
+        $top = min(array_filter(array_map(fn (int $n) => $n * $size, [1, 2, 3, 4, 5, 6, 8, 10]), fn (int $n) => $n >= max($days)));
+        $band = 100 / count($days);
+        $label = fn (string $day) => gmdate('M j', (int) strtotime($day));
+        $dates = array_keys($days);
+        $bars = $rows = '';
+        foreach (array_values($days) as $i => $n) {
+            [$x, $height] = [$i * $band, $n * 100 / $top];
+            // Runs past the bottom edge, so only its top corners look round.
+            $bars .= $n ? sprintf('<rect class="mark" x="%.2f%%" y="%.2f%%" width="%.2f%%" height="%.2f%%" rx="4"/>', $x + $band * .2, 100 - $height, $band * .6, $height + 10) : '';
+            $bars .= sprintf('<rect class="hit" x="%.2f%%" width="%.2f%%" height="100%%" data-label="%s" data-n="%s"/>', $x, $band, $label($dates[$i]), number_format($n));
+            $rows .= $n ? "<tr><td>{$label($dates[$i])}</td><td class=\"num\">" . number_format($n) . '</td></tr>' : '';
+        }
+        $total = number_format(array_sum($days));
+        return '<div class="chart"><div class="ticks" aria-hidden="true"><span>' . number_format($top) . '</span><span>0</span></div>'
+            . "<svg role=\"img\" aria-label=\"Downloads per day, $total in the last " . count($days) . " days\"><line x2=\"100%\" y1=\".5\" y2=\".5\"/>$bars</svg>"
+            . '<div class="axis" aria-hidden="true"><span>' . implode('</span><span>', array_map($label, [$dates[0], $dates[intdiv(count($dates), 2)], end($dates)])) . '</span></div></div>'
+            . "<details class=\"as-table\"><summary>Show the numbers</summary><table><thead><tr><th>Day</th><th class=\"num\">Downloads</th></tr></thead><tbody>$rows</tbody></table></details>";
+    }
+
+    /** Just the bars, small, for a project's card. */
+    public static function smallChart(array $days): string
+    {
+        [$top, $band, $bars] = [max(1, ...array_values($days)), 100 / count($days), ''];
+        foreach (array_values($days) as $i => $n) {
+            // A quiet day still gets a sliver, so the row reads as days.
+            $height = max(3, $n * 100 / $top);
+            $bars .= sprintf('<rect class="%s" x="%.2f%%" y="%.2f%%" width="%.2f%%" height="%.2f%%" rx="2"/>', $n ? 'mark' : 'none', $i * $band + $band * .15, 100 - $height, $band * .7, $height + 10);
+        }
+        return '<svg class="small-chart" role="img" aria-label="Downloads per day, last ' . count($days) . " days\">$bars</svg>";
+    }
+
     private static function flash(string $message, string $kind = 'ok'): void
     {
         $_SESSION['flash'] = [$kind, $message];
@@ -105,6 +141,9 @@ final class Admin
         if (!$p) {
             self::page('overview', [
                 'title' => 'Overview', 'section' => 'overview',
+                'days' => Downloads::perDay(), 'platforms' => Downloads::byPlatform(),
+                'firstProject' => Db::value('SELECT slug FROM projects ORDER BY id LIMIT 1'),
+                'hasRelease' => (bool) Db::value("SELECT 1 FROM releases WHERE status = 'live'"),
                 'facts' => [
                     'projects' => (int) Db::value('SELECT COUNT(*) FROM projects'),
                     'downloads' => (int) Db::value('SELECT COALESCE(SUM(downloads), 0) FROM assets'),
@@ -121,6 +160,20 @@ final class Admin
         if ($p === ['update']) {
             self::page('update', ['title' => 'Update']);
         }
+        // Open manager pages ask for this now and then, so the Update button shows up without a reload.
+        if ($p === ['update', 'newer']) {
+            json_out(['version' => Updates::newer()]);
+        }
+        if ($p === ['look']) {
+            $typed = $_SESSION['look_typed'] ?? [];
+            unset($_SESSION['look_typed'], $_SESSION['look_draft']);
+            $pages = array_column(Db::all("SELECT slug, name FROM projects p WHERE EXISTS (SELECT 1 FROM releases WHERE project_id = p.id AND status = 'live') ORDER BY name COLLATE NOCASE"), 'name', 'slug');
+            self::page('look', ['title' => 'Look', 'section' => 'look', 'values' => $typed + Look::saved(), 'pages' => ($pages ?: ['_example' => 'Example project']) + ['' => 'Front page']]);
+        }
+        if ($p === ['look', 'preview']) {
+            Look::showDraft((isset($_GET['saved']) ? null : $_SESSION['look_draft'] ?? null) ?? Look::saved());
+            Site::preview(input($_GET, 'page'));
+        }
         if ($p === ['projects']) {
             $projects = Db::all(
                 "SELECT p.*, (SELECT COALESCE(SUM(a.downloads), 0) FROM assets a JOIN releases r ON r.id = a.release_id WHERE r.project_id = p.id) AS downloads,
@@ -130,6 +183,7 @@ final class Admin
             );
             foreach ($projects as &$project) {
                 $project['latest'] = Releases::pick($project, 'nightly')[0] ?? null;
+                $project['days'] = Downloads::perDay((int) $project['id']);
             }
             self::page('projects', ['title' => 'Projects', 'section' => 'projects', 'projects' => $projects]);
         }
@@ -138,6 +192,7 @@ final class Admin
             $tab = $p[2] ?? '';
             $vars = ['title' => $project['name'], 'section' => 'projects', 'project' => $project, 'tab' => $tab];
             if ($tab === '') {
+                $vars['days'] = Downloads::perDay((int) $project['id']);
                 $vars['releases'] = Releases::withAssets(Releases::sort(Db::all('SELECT * FROM releases WHERE project_id = ?', [$project['id']])));
             } elseif ($tab === 'installs') {
                 $vars['byVersion'] = Fleet::counts((int) $project['id'], 'version');
@@ -165,6 +220,7 @@ final class Admin
                 'title' => 'API tokens', 'section' => 'tokens', 'newToken' => $new,
                 'tokens' => Db::all('SELECT t.*, p.name AS project FROM tokens t LEFT JOIN projects p ON p.id = t.project_id ORDER BY t.created_at DESC'),
                 'projects' => Db::all('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE'),
+                'firstProject' => Db::value('SELECT slug FROM projects ORDER BY id LIMIT 1'),
             ]);
         }
         throw new HttpError(404, 'No such admin page.');
@@ -196,6 +252,8 @@ final class Admin
                 return ($p[1] ?? '') === 'new' ? self::createProject() : self::postProject(Releases::project($p[1] ?? ''), array_slice($p, 2));
             case 'buckets':
                 return self::postBucket(array_slice($p, 1));
+            case 'look':
+                return self::postLook(array_slice($p, 1));
             case 'update':
                 Updates::check() ? self::flash('Checked just now.') : self::flash("GitHub didn't answer. Try again later.", 'error');
                 return '/admin/update';
@@ -222,6 +280,28 @@ final class Admin
         throw new HttpError(404, 'Unknown action.');
     }
 
+    private static function postLook(array $p): string
+    {
+        $values = Look::read($_POST);
+        $logo = $_FILES['logo'] ?? null;
+        if ($p === ['preview']) {
+            try {
+                $_SESSION['look_draft'] = Look::draft($values, $logo);
+            } catch (HttpError $e) {
+                json_out(['problem' => $e->getMessage()]);
+            }
+            json_out(['problem' => '']);
+        }
+        try {
+            Look::save($values, $logo);
+        } catch (HttpError $e) {
+            $_SESSION['look_typed'] = $values;
+            throw $e;
+        }
+        self::flash('Saved. Visitors see it now.');
+        return '/admin/look';
+    }
+
     private static function createProject(): string
     {
         $slug = strtolower(input($_POST, 'slug'));
@@ -231,7 +311,7 @@ final class Admin
         if (Db::one('SELECT 1 FROM projects WHERE slug = ?', [$slug])) {
             throw new HttpError(409, 'That address is taken.');
         }
-        Db::insert('projects', ['slug' => $slug, 'name' => mb_substr(input($_POST, 'name') ?: $slug, 0, 80), 'created_at' => now()]);
+        Db::insert('projects', ['slug' => $slug, 'name' => mb_substr(input($_POST, 'name') ?: $slug, 0, 80), 'accent' => '', 'created_at' => now()]);
         Activity::add('Added the project ' . (input($_POST, 'name') ?: $slug));
         return "/admin/projects/$slug";
     }
@@ -247,7 +327,7 @@ final class Admin
         }
         if ($p === ['sync']) {
             Db::run('UPDATE projects SET sync_requested = 1 WHERE id = ?', [$project['id']]);
-            self::flash('Sync queued. It starts within a minute.');
+            self::flash('SunUP checks GitHub within a minute.');
             return "$home/settings";
         }
         if ($p === ['delete']) {
@@ -310,16 +390,16 @@ final class Admin
             'name' => mb_substr(input($_POST, 'name') ?: $project['slug'], 0, 80),
             'tagline' => mb_substr(input($_POST, 'tagline'), 0, 200),
             'homepage' => input($_POST, 'homepage'),
-            'accent' => strtolower(input($_POST, 'accent')),
+            'accent' => input($_POST, 'own_accent') === '1' ? strtolower(input($_POST, 'accent')) : '',
             'public_key' => input($_POST, 'public_key'),
             'github_repo' => preg_replace('#^https://github\.com/|(\.git)?/?$#', '', input($_POST, 'github_repo')),
             'listed' => input($_POST, 'listed') === '1' ? 1 : 0,
         ];
-        if ($row['homepage'] !== '' && (!preg_match('#^https?://#i', $row['homepage']) || !filter_var($row['homepage'], FILTER_VALIDATE_URL))) {
+        if ($row['homepage'] !== '' && !is_web_address($row['homepage'])) {
             throw new HttpError(422, 'The website must start with http:// or https://.');
         }
-        if (!preg_match('/^#[0-9a-f]{6}$/D', $row['accent'])) {
-            throw new HttpError(422, 'The color must look like #2f6f5e.');
+        if ($row['accent'] !== '' && !preg_match('/^#[0-9a-f]{6}$/D', $row['accent'])) {
+            throw new HttpError(422, 'The color must look like #1f5fbf.');
         }
         if ($row['public_key'] !== '' && strlen((string) base64_decode($row['public_key'], true)) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
             throw new HttpError(422, 'That is not a SunUP public key. Create one with: php cli/sunup.php keygen');

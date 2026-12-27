@@ -1,5 +1,5 @@
-<section class="narrow">
+<main class="problem">
   <p class="mono muted"><?= $status ?></p>
   <h1><?= e($message) ?></h1>
-  <p><a href="/">See all downloads</a></p>
-</section>
+  <p><a href="<?= e(app_url('/')) ?>">See all downloads</a></p>
+</main>

@@ -1,4 +1,5 @@
-<?php require __DIR__ . '/project-head.php' ?>
+<?php require __DIR__ . '/project-head.php'; $recent = array_sum($days); ?>
+<div class="with-side">
 <div class="card panel">
 <?php if ($releases): ?>
 <table>
@@ -17,4 +18,11 @@
   </tbody>
 </table>
 <?php else: ?><p class="empty">No releases yet. Make one here, or copy them from GitHub under Settings.</p><?php endif ?>
+</div>
+<div class="stack">
+  <div class="card pad">
+    <div class="line"><h2>Downloads, last <?= count($days) ?> days</h2><strong><?= number_format($recent) ?></strong></div>
+    <?= $recent ? Admin::chart($days) : '<p class="soft">None counted yet.</p>' ?>
+  </div>
+</div>
 </div>

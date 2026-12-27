@@ -19,7 +19,11 @@ try {
     }
     $onFilesHost = has_separate_files_host() && strtolower($_SERVER['HTTP_HOST'] ?? '') === url_authority(files_url());
     $isFile = in_array($parts[0] ?? '', ['dl', 'cdn'], true);
-    if ($onFilesHost && !$isFile) {
+    if ($onFilesHost && !$parts) {
+        // People type this address to see if it works. There's no page here, so show them the real one.
+        redirect(app_url('/'), 302);
+    }
+    if ($onFilesHost && !$isFile && !in_array($parts, [['healthz'], ['_logo']], true)) {
         throw new HttpError(404, 'Not found.');
     }
     if ($isFile && has_separate_files_host() && !$onFilesHost) {
@@ -31,6 +35,9 @@ try {
     }
     if (($parts[0] ?? '') === 'admin') {
         Admin::handle($method, array_slice($parts, 1));
+    }
+    if ($parts === ['_settings'] && $method === 'POST') {
+        Look::saveVisitorChoice();
     }
     if ($method !== 'GET') {
         throw new HttpError(405, 'Method not allowed.');

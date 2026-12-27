@@ -72,6 +72,8 @@ if [ -f "$DIR/.env" ]; then
     say "SunUP is already in $DIR. Updating it. Your settings and files are kept."
     cd "$DIR"
     git pull --ff-only || stop "the update could not be downloaded. If you changed files in $DIR, undo that first."
+    # 15 was the default before 0.4.0. Anything else was chosen, so it stays.
+    sed -i 's/^SYNC_MINUTES=15$/SYNC_MINUTES=10/' .env
     start
     say ""
     say "SunUP is up to date."

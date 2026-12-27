@@ -82,7 +82,7 @@ final class Api
             fn (array $r) => (int) $r['rollout'] >= 100
         );
         json_out([
-            'project' => ['slug' => $project['slug'], 'name' => $project['name'], 'tagline' => $project['tagline'], 'accent' => $project['accent'], 'page' => app_url('/' . $project['slug'])],
+            'project' => ['slug' => $project['slug'], 'name' => $project['name'], 'tagline' => $project['tagline'], 'accent' => Look::buttonColor($project), 'page' => app_url('/' . $project['slug'])],
             'releases' => array_map(
                 fn (array $r) => self::releaseJson($project, $r) + ['notes_html' => Markdown::render($r['notes'])],
                 array_slice(array_values($releases), 0, $limit)

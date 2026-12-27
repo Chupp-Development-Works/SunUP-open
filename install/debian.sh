@@ -103,6 +103,8 @@ main() {
     set_setting TRUSTED_IP_HEADER CF-Connecting-IP
   fi
   [ -z "$files" ] || set_setting FILES_URL "https://$files"
+  # 15 was the default before 0.4.0. Anything else was chosen, so it stays.
+  sed -i 's/^SYNC_MINUTES=15$/SYNC_MINUTES=10/' "$SETTINGS"
 
   # Who can reach it: everyone on the network while trying it out, then only the tunnel.
   if [ -z "$proxy_ip" ] && [ -f "$CONF" ]; then

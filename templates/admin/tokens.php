@@ -3,6 +3,7 @@
   <button type="button" class="primary" data-open="add-token">Create token</button>
 </div>
 <?php if ($newToken): ?><div class="card pad" role="status"><p>Copy this now. It won't be shown again.</p><code class="secret"><?= e($newToken) ?></code></div><?php endif ?>
+<div class="with-side">
 <div class="card panel">
 <?php if ($tokens): ?>
 <table>
@@ -13,6 +14,8 @@
   </tr><?php endforeach ?></tbody>
 </table>
 <?php else: ?><p class="empty">No tokens yet.</p><?php endif ?>
+</div>
+<?php $heading = 'Publish from a terminal'; $command = 'php sunup.php publish ' . ($firstProject ?: 'my-app') . ' 1.0.0 my-app-1.0.0-setup.exe'; require __DIR__ . '/terminal.php' ?>
 </div>
 <dialog id="add-token" aria-labelledby="add-token-title">
   <form method="post" action="/admin/tokens/new"><?= $csrf ?>

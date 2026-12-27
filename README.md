@@ -14,6 +14,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 - [Install](#install): [the container](#1-make-a-container), [SunUP](#2-install-sunup), [your addresses](#3-connect-your-addresses), [the lock](#4-lock-the-manager), [your first release](#5-publish-something)
 - [Start and stop SunUP](#start-and-stop-sunup)
 - [Manage your downloads](#manage-your-downloads): [projects](#projects), [releases](#releases), [staged rollouts](#staged-rollouts), [pull a bad release](#pull-a-bad-release), [other files](#other-files)
+- [Change how it looks](#change-how-it-looks): [custom CSS](#custom-css)
 - [Copy releases from GitHub](#copy-releases-from-github)
 - [Publish from a terminal](#publish-from-a-terminal)
 - [Download button for your website](#download-button-for-your-website)
@@ -31,6 +32,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 
 - Gives each project a download page that picks the right file for the visitor's computer
 - Shows release notes, checksums and older versions
+- Comes in six themes, with your own name, logo, color and CSS
 - Adds a download button to any website with one line of HTML
 - Tells your apps when there's a newer version, and works with the updaters in Electron, Tauri and Sparkle apps
 - Has stable, beta and nightly channels
@@ -201,7 +203,7 @@ Everything here is done in the manager, at `https://downloads.example.com/admin`
 
 That's all you need. When you're ready:
 
-- [Name your site](#settings), with `SITE_NAME`.
+- [Pick a theme, and add your name and logo](#change-how-it-looks).
 - [Put a download button on your website](#download-button-for-your-website).
 - [Have your app check for updates](#update-checks-in-your-app).
 - [Set up backups](#back-up).
@@ -236,19 +238,20 @@ While SunUP is off, nobody can download anything and apps can't check for update
 
 Open `downloads.example.com/admin` and sign in.
 
-![The manager, with a project's releases](docs/manage.png)
+![The manager's Overview, with downloads per day](docs/manage.png)
 
 | Tab | What you can do |
 | --- | --- |
-| Overview | See downloads, active installs, free disk space and your latest releases. |
+| Overview | See downloads per day and by platform, active installs, free disk space, your latest releases and recent changes. |
 | Projects | Add projects and publish releases. Each project has its own tabs. |
 | Files | Host images, fonts and other files that aren't releases. |
+| Look | Pick a theme, and set the name, logo and color of your download pages. |
 | API tokens | Let your terminal or build pipeline publish for you. |
 
 At the bottom of the sidebar:
 
 - **Open download page** shows what your visitors see.
-- **Version** checks for updates. When there's a newer one, a yellow button appears above it.
+- **Version** checks for updates. SunUP also looks by itself every 10 minutes, and a yellow button appears when there's a newer one.
 - The bell shows the last 50 changes and who made them. That's an email address, a token's name or GitHub.
 - The circle shows who you're signed in as, and lets you sign out. You can also switch between Cloudflare and the password there.
 
@@ -260,7 +263,7 @@ Select a project to open it.
 
 | Tab | What you can do |
 | --- | --- |
-| Releases | Make releases, and open one to change it. |
+| Releases | Make releases, open one to change it, and see downloads per day. |
 | Installs | See how many people run each version, and on what. |
 | Connect | Copy the download button and the addresses for update checks. |
 | Settings | Change what visitors see, and the options below. |
@@ -270,10 +273,10 @@ Select a project to open it.
 | Name | What visitors see. |
 | Tagline | A short line under the name. Optional. |
 | Website | Adds a link to your project's own site. Optional. |
-| Accent color | The color of the download button and version number. |
-| Public signing key | SunUP then refuses files that [aren't signed](#sign-your-files). Optional. |
-| Mirror from GitHub | [Copies releases](#copy-releases-from-github) from a repository. Optional. |
 | Show on the front page | Untick it for a project only people with the link should find. The page itself stays public. |
+| Use its own color | Gives this project a different color from the rest. |
+| Copy releases from GitHub | [Copies releases](#copy-releases-from-github) from a repository. Optional. |
+| Public signing key | SunUP then refuses files that [aren't signed](#sign-your-files). Optional. |
 
 ### Releases
 
@@ -316,16 +319,59 @@ Changed your mind? Select **Restore version**.
 
 Any website can use these files. If you replace one, visitors can see the old copy until the bucket's cache time runs out, which is an hour unless you change it.
 
+## Change how it looks
+
+Open the **Look** tab. **Live view** shows your download page as you change things, on a computer or a phone. Visitors see it after you select **Save changes**.
+
+![The Look tab, with the live view next to it](docs/look.png)
+
+| Theme | What it's like |
+| --- | --- |
+| Standard | A clear page, with a card for each part. |
+| Split | The download fills one side of the screen. |
+| Banner | The download is in a full-width band. |
+| Compact | Small and quick, for long lists. |
+| Panels | A dark dashboard, side by side. |
+| Journal | The changes come first, with the files alongside. |
+
+![The six themes](docs/themes.png)
+
+- Every theme has light and dark colors. Panels is dark unless a visitor asks for light. The rest follow the visitor's computer.
+- The logo can be a PNG, JPEG, WebP or SVG, up to 200 KB. It's also the icon in the browser tab.
+- Your color is used for buttons and bands. The text on it turns black or white by itself, so it stays readable.
+- Visitors can pick another theme, or light or dark, under **Settings** at the bottom of the page. It's only for their browser, and you can turn it off.
+- **Powered by SunUP** always shows. It's how visitors find the source code, which the [license](#license) asks for.
+
+### Custom CSS
+
+Open **Custom CSS** on the Look tab. It's added after the theme, so it can change anything. Select a name in the lists there to add it. To make every corner square, for example:
+
+```css
+:root {
+  --radius: 0;
+}
+```
+
+To give dark mode its own color, use `light-dark()`:
+
+```css
+:root {
+  --bg: light-dark(#fffaf0, #14110b);
+}
+```
+
+Pictures can come from your own [Files buckets](#other-files), but not from other websites.
+
 ## Copy releases from GitHub
 
 1. Open your project's **Settings** tab.
-2. Under **Mirror from GitHub**, enter the repository, such as `your-name/your-app`, and save.
-3. Select **Sync from GitHub now**, or wait. SunUP checks every 15 minutes.
+2. Under **Copy releases from GitHub**, enter the repository, such as `your-name/your-app`, and save.
+3. Select **Check GitHub now**, or wait. SunUP checks every 10 minutes.
 
 - The ten newest releases are copied, with their notes and files. Drafts are skipped.
 - Pre-releases go to the beta channel.
 - The tag has to be a version, such as `v1.2.0` or `my-app-v1.2.0`.
-- The result of the last sync is shown there. If one fails, the **Overview** tab says so.
+- The result of the last check is shown there. If one fails, the **Overview** tab says so.
 
 For a private repository, or if GitHub says you've made too many requests, add a `GITHUB_TOKEN` under [Settings](#settings).
 
@@ -471,12 +517,12 @@ Use the public key built into your app, not one it downloads. Refuse older versi
 | --- | --- | --- |
 | `APP_URL` | Yes | The site's public address, without a slash at the end. |
 | `ADMIN_PASSWORD` | Yes | At least 12 characters. It isn't used while Cloudflare is your only sign-in, but keep it as your way back in. Put it in single quotes if it has `$` or `#` in it. |
-| `SITE_NAME` | No | The name at the top of your download pages. |
-| `FILES_URL` | No | A second address just for files. |
+| `SITE_NAME` | No | The name of your download pages, until you set one on the [Look tab](#change-how-it-looks). |
+| `FILES_URL` | No | A second address just for files. It has no pages of its own, so opening it by itself takes you to your download pages. |
 | `TRUSTED_IP_HEADER` | No | The header your proxy puts the visitor's IP address in. It's `CF-Connecting-IP` for Cloudflare. Leave it empty if nothing is in front of SunUP. |
 | `MAX_UPLOAD_MB` | No | The largest file, in megabytes. The default is 2048. |
 | `GITHUB_TOKEN` | No | For private repositories, or more requests to GitHub. |
-| `SYNC_MINUTES` | No | How often to check GitHub. The default is 15. |
+| `SYNC_MINUTES` | No | How often to check GitHub for releases to copy. The default is 10. |
 | `MIRROR_LIMIT` | No | How many releases to copy from each repository. The default is 10. |
 
 To change one, open the file as root, such as with `nano /etc/sunup/sunup.env`. Save with Ctrl+O and Enter, and close with Ctrl+X.
@@ -485,7 +531,9 @@ To change a domain or the tunnel's IP on Debian, run the installer again with th
 
 ## Update SunUP
 
-The manager shows the version you have, and tells you when there's a newer one. To check, it reads the version number from this repository on GitHub. It sends nothing about you or your projects.
+SunUP looks for a newer version every 10 minutes. When there is one, a yellow **Update** button appears in the manager's sidebar. Nothing is installed until you run the command below.
+
+To check, it reads the version number from this repository on GitHub. It sends nothing about you or your projects.
 
 **Debian.** Run this as root:
 
@@ -537,7 +585,7 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | A release isn't on the download page | It may be a draft, on another channel, or at less than 100% rollout. |
 | An app isn't offered an update | The release needs a file for its `os` and `arch`. Check its channel and rollout too. |
 | "This project only accepts signed files" | Publish from a terminal with `SUNUP_KEY` set, or clear the public signing key in the project's settings. |
-| A GitHub release is missing | See the result of the last sync in the project's settings. The tag has to be a version, and the release needs a file. |
+| A GitHub release is missing | See the result of the last check in the project's settings. The tag has to be a version, and the release needs a file. |
 | The sync says GitHub answered 403 | Add a `GITHUB_TOKEN`. |
 | `curl: command not found`, or `404 Not Found` from `apt` | Run `apt update && apt install -y curl`, then the installer again. |
 | The installer says something else uses port 8080 | Give SunUP a container of its own. |
@@ -580,4 +628,4 @@ SunUP is open source under the [GNU Affero General Public License, version 3](LI
 
 This is a summary. The license itself is what counts.
 
-The font is Hanken Grotesk, under the [SIL Open Font License](public/assets/sans-license.txt). The Cloudflare logo in the manager belongs to Cloudflare, Inc. SunUP isn't affiliated with or endorsed by Cloudflare.
+The fonts are Hanken Grotesk and Newsreader, under the [SIL Open Font License](public/assets/fonts-license.txt). The Cloudflare logo in the manager belongs to Cloudflare, Inc. SunUP isn't affiliated with or endorsed by Cloudflare.

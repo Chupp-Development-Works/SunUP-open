@@ -1,7 +1,11 @@
+<main>
+<div class="lead"><div class="in">
+<?php require __DIR__ . '/site-top.php' ?>
 <section class="hero">
   <div>
     <h1><?= e($project['name']) ?></h1>
     <?php if ($project['tagline'] !== ''): ?><p class="lede"><?= e($project['tagline']) ?></p><?php endif ?>
+    <div class="get">
 <?php if ($primary): ?>
     <p><a class="button big" href="<?= e(Releases::assetUrl($project['slug'], $latest['version'], $primary['filename'])) ?>">Download for <?= e(Platform::OS[$os]) ?></a></p>
     <p class="muted small"><?= e($primary['filename']) ?>, <?= human_size((int) $primary['size']) ?></p>
@@ -11,6 +15,7 @@
     <p class="muted">No release on this channel yet.</p>
 <?php endif ?>
     <?php if ($project['homepage'] !== ''): ?><p class="small"><a href="<?= e($project['homepage']) ?>">Project website</a></p><?php endif ?>
+    </div>
   </div>
 <?php if ($latest): ?>
   <div class="version">
@@ -19,7 +24,8 @@
   </div>
 <?php endif ?>
 </section>
-
+</div></div>
+<div class="rest">
 <?php if (count($channels) > 1 || $channel !== 'stable'): ?>
 <nav class="channels" aria-label="Release channel">
 <?php foreach (Releases::CHANNELS as $c): if ($c !== 'stable' && !in_array($c, $channels, true)) continue; ?>
@@ -29,9 +35,9 @@
 <?php endif ?>
 
 <?php if ($latest): ?>
-<section id="files">
+<section id="files" class="box files">
   <h2>All files</h2>
-  <div class="scroll"><table>
+  <table>
     <thead><tr><th>Platform</th><th>File</th><th class="num">Size</th><th>SHA-256</th></tr></thead>
     <tbody>
 <?php foreach ($latest['assets'] as $a): ?>
@@ -43,17 +49,17 @@
     </tr>
 <?php endforeach ?>
     </tbody>
-  </table></div>
+  </table>
 </section>
 <?php endif ?>
 
 <?php if ($releases): ?>
-<section>
+<section class="box changes">
   <h2>Changes</h2>
 <?php foreach ($releases as $i => $r): ?>
   <article class="release" id="v<?= e($r['version']) ?>">
     <header>
-      <h3 class="mono"><?= e($r['version']) ?></h3>
+      <h3><?= e($r['version']) ?></h3>
       <span class="muted small"><?= human_date($r['published_at']) ?></span>
       <?php if ($r['channel'] !== 'stable'): ?><span class="tag"><?= e(ucfirst($r['channel'])) ?></span><?php endif ?>
       <?php if ($r['status'] === 'yanked'): ?><span class="tag bad">Pulled</span><?php endif ?>
@@ -74,9 +80,12 @@
 <?php endif ?>
 
 <?php if ($project['public_key'] !== ''): ?>
-<section>
+<section class="box key">
   <h2>Signing key</h2>
   <p class="muted">Files are signed with this Ed25519 key.</p>
   <p><code class="wrap"><?= e($project['public_key']) ?></code></p>
 </section>
 <?php endif ?>
+<?php require __DIR__ . '/site-foot.php' ?>
+</div>
+</main>
