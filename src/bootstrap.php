@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const SUNUP_VERSION = '0.1.0';
+const SUNUP_VERSION = '0.1.1';
 
 foreach (['helpers', 'Db', 'Version', 'Platform', 'Storage', 'Releases', 'Buckets', 'Fleet', 'Auth', 'Feeds', 'GithubMirror', 'Markdown', 'Api', 'Site', 'Admin'] as $file) {
     require __DIR__ . "/$file.php";

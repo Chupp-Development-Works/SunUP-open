@@ -1,4 +1,9 @@
-# SunUP
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/assets/logo-dark.svg">
+    <img alt="SunUP" src="public/assets/logo.svg" width="360">
+  </picture>
+</h1>
 
 A self-hosted home for your software downloads. Publish a release once and get a download page, an update API, feeds for common app updaters, and a download button for any website. It also hosts plain files at permanent addresses.
 
