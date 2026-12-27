@@ -39,7 +39,9 @@ final class Api
                 set_time_limit(0); // hashing a multi-gigabyte upload takes a while
                 $body = self::body();
                 $file = Storage::finish(input($body, 'upload_id'), input($body, 'sha256'));
-                json_out(['url' => Buckets::put($bucket, input($body, 'path', $file['filename']), $file), 'sha256' => $file['sha256']], 201);
+                $path = Buckets::cleanPath(input($body, 'path', $file['filename']));
+                $url = Buckets::put($bucket, $path, $file);
+                json_out(['url' => $bucket['private'] ? Links::url($bucket, $path) : $url, 'sha256' => $file['sha256']], 201);
             }
             if ($method === 'DELETE') {
                 Buckets::deleteFile($bucket, input($_GET, 'path'));

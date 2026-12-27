@@ -112,6 +112,16 @@ final class Db
         ) WITHOUT ROWID;
         UPDATE projects SET accent = '' WHERE accent = '#2f6f5e';
         SQL,
+        <<<'SQL'
+        ALTER TABLE buckets ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE link_keys (
+            id INTEGER PRIMARY KEY,
+            label TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            secret TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            last_used_at TEXT
+        );
+        SQL,
     ];
 
     public static function pdo(): PDO

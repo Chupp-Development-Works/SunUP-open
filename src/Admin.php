@@ -208,13 +208,17 @@ final class Admin
             self::page('release', ['title' => "{$project['name']} $p[3]", 'section' => 'projects', 'project' => $project, 'release' => Releases::find((int) $project['id'], $p[3])]);
         }
         if ($p === ['buckets']) {
-            self::page('buckets', ['title' => 'Files', 'section' => 'buckets', 'buckets' => Db::all(
+            self::page('buckets', ['title' => 'Files', 'section' => 'buckets', 'keys' => Links::all(), 'buckets' => Db::all(
                 'SELECT b.*, COUNT(f.id) AS files, COALESCE(SUM(f.size), 0) AS size FROM buckets b LEFT JOIN bucket_files f ON f.bucket_id = b.id GROUP BY b.id ORDER BY b.name'
             )]);
         }
+        // Where a private file's name leads: the manager's own link to it, good for an hour.
+        if ($p[0] === 'buckets' && count($p) === 3 && $p[2] === 'open') {
+            redirect(Links::url(Buckets::find($p[1]), Buckets::cleanPath(input($_GET, 'path')), seconds: 3600), 302);
+        }
         if ($p[0] === 'buckets' && count($p) === 2) {
             $bucket = Buckets::find($p[1]);
-            self::page('bucket', ['title' => $bucket['name'], 'section' => 'buckets', 'bucket' => $bucket, 'files' => Db::all('SELECT * FROM bucket_files WHERE bucket_id = ? ORDER BY path', [$bucket['id']])]);
+            self::page('bucket', ['title' => $bucket['name'], 'section' => 'buckets', 'bucket' => $bucket, 'labels' => Links::labels(), 'files' => Db::all('SELECT * FROM bucket_files WHERE bucket_id = ? ORDER BY path', [$bucket['id']])]);
         }
         if ($p === ['tokens']) {
             $new = $_SESSION['new_token'] ?? null;
@@ -253,6 +257,9 @@ final class Admin
                 return '/manage';
             case 'projects':
                 return ($p[1] ?? '') === 'new' ? self::createProject() : self::postProject(Releases::project($p[1] ?? ''), array_slice($p, 2));
+            case 'links':
+                self::flash('Every link for ' . Links::turnOff((int) input($_POST, 'id')) . ' stopped working.');
+                return '/manage/buckets';
             case 'buckets':
                 return self::postBucket(array_slice($p, 1));
             case 'look':
@@ -423,7 +430,7 @@ final class Admin
             if (Db::one('SELECT 1 FROM buckets WHERE name = ?', [$name])) {
                 throw new HttpError(409, 'That bucket already exists.');
             }
-            Db::insert('buckets', ['name' => $name, 'created_at' => now()]);
+            Db::insert('buckets', ['name' => $name, 'private' => input($_POST, 'private') === '1' ? 1 : 0, 'created_at' => now()]);
             Activity::add("Added the bucket $name");
             return "/manage/buckets/$name";
         }
@@ -431,9 +438,32 @@ final class Admin
         $page = "/manage/buckets/{$bucket['name']}";
         switch ($p[1] ?? '') {
             case '':
-                Db::run('UPDATE buckets SET max_age = ? WHERE id = ?', [max(0, min(31536000, (int) input($_POST, 'max_age'))), $bucket['id']]);
-                self::flash('Cache time saved.');
+                $private = input($_POST, 'private') === '1' ? 1 : 0;
+                Db::run('UPDATE buckets SET max_age = ?, private = ? WHERE id = ?', [max(0, min(31536000, (int) input($_POST, 'max_age'))), $private, $bucket['id']]);
+                if ($private !== (int) $bucket['private']) {
+                    Activity::add("Made the bucket {$bucket['name']} " . ($private ? 'private' : 'public'));
+                }
+                self::flash('Saved.');
                 return $page;
+            case 'link':
+                try {
+                    $path = Buckets::cleanPath(input($_POST, 'path'));
+                    $days = (int) input($_POST, 'days');
+                    if (!isset(Links::DAYS[$days])) {
+                        throw new HttpError(422, 'Pick when the link stops working.');
+                    }
+                    if (!Db::one('SELECT 1 FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $path])) {
+                        throw new HttpError(404, 'That file is gone.');
+                    }
+                    $label = input($_POST, 'label') === '' ? input($_POST, 'new_label') : input($_POST, 'label');
+                    $url = Links::url($bucket, $path, $label, $days * 86400);
+                    // Typing "discord" uses the "Discord" that's already there.
+                    $label = (string) Db::value('SELECT label FROM link_keys WHERE label = ?', [trim($label)]);
+                    Activity::add("Made a link to {$bucket['name']}/$path for $label");
+                    json_out(['url' => $url, 'label' => $label]);
+                } catch (HttpError $e) {
+                    json_out(['error' => $e->getMessage()], $e->status);
+                }
             case 'file-delete':
                 Buckets::deleteFile($bucket, input($_POST, 'path'));
                 self::flash('File deleted.');

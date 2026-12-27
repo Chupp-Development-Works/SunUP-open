@@ -165,8 +165,16 @@ final class Site
 
     private static function bucketFile(string $bucketName, string $path): never
     {
-        $bucket = Buckets::find($bucketName);
-        $file = Db::one('SELECT * FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $path]) ?? throw new HttpError(404, 'File not found.');
-        Storage::send($file['sha256'], $file['mime'], 'public, max-age=' . (int) $bucket['max_age']);
+        $bucket = Db::one('SELECT * FROM buckets WHERE name = ?', [$bucketName]);
+        $file = $bucket ? Db::one('SELECT * FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $path]) : null;
+        // A private file without a good token looks exactly like one that isn't there.
+        if (!$file || ($bucket['private'] && !Links::allows($bucket, $path, input($_GET, 'token')))) {
+            throw new HttpError(404, 'File not found.');
+        }
+        if ($bucket['private']) {
+            header('X-Robots-Tag: noindex');
+        }
+        // Private files are checked again every time, so a link that's turned off stops right away.
+        Storage::send($file['sha256'], $file['mime'], $bucket['private'] ? 'private, no-cache' : 'public, max-age=' . (int) $bucket['max_age']);
     }
 }

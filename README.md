@@ -13,7 +13,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 - [What it does](#what-it-does)
 - [Install](#install): [the container](#1-make-a-container), [SunUP](#2-install-sunup), [your addresses](#3-connect-your-addresses), [the lock](#4-lock-the-manager), [your first release](#5-publish-something)
 - [Start and stop SunUP](#start-and-stop-sunup)
-- [Manage your downloads](#manage-your-downloads): [projects](#projects), [releases](#releases), [staged rollouts](#staged-rollouts), [pull a bad release](#pull-a-bad-release), [other files](#other-files)
+- [Manage your downloads](#manage-your-downloads): [projects](#projects), [releases](#releases), [staged rollouts](#staged-rollouts), [pull a bad release](#pull-a-bad-release), [other files](#other-files), [private files](#private-files)
 - [Change how it looks](#change-how-it-looks): [custom CSS](#custom-css)
 - [Copy releases from GitHub](#copy-releases-from-github)
 - [Publish from a terminal](#publish-from-a-terminal)
@@ -41,6 +41,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 - Shows how many people run each version, if your app opts in
 - Copies releases from GitHub for you
 - Hosts images, fonts and other files at addresses that don't change
+- Can keep files private, with links that you can end
 - Can refuse any file that isn't signed with your key
 - Keeps your server private. You don't open any ports, and your home IP stays hidden.
 - Tells you when there's a newer version of SunUP
@@ -318,6 +319,22 @@ Changed your mind? Select **Restore version**.
 3. Each file has an address that doesn't change, such as `files.example.com/cdn/images/brand/logo.svg`.
 
 Any website can use these files. If you replace one, visitors can see the old copy until the bucket's cache time runs out, which is an hour unless you change it.
+
+### Private files
+
+Open a bucket and choose **Only people with a link from me**. From then on, its files only open with a link you made. Without one, people see "File not found", as if the file isn't there.
+
+1. Select **Copy link** next to a file.
+2. Pick what the link is for, such as "Discord", or add a new label. Only you see it. If you don't need labels, leave it on **Default**.
+3. Pick when it stops working, and select **Copy link**. You get an address that ends in `?token=` and a code that only opens that file.
+
+To stop links from working, select **Turn off** next to their label on the **Files** tab.
+
+- **Anyone who has the link can use it or pass it on.** If you put it on a public page, every visitor can see it.
+- **Private files are slower.** Cloudflare doesn't keep copies of them, so every view comes from your server. Keep pictures and fonts for your websites in a public bucket.
+- **When you make a public bucket private,** copies that Cloudflare or a browser already has can still open for a few hours. To clear Cloudflare's, use **Caching**, **Configuration**, **Custom Purge** in its dashboard.
+- Don't set Cloudflare to cache everything on your files address. It would keep private files too.
+- Uploading from a terminal to a private bucket gives you a **Default** link.
 
 ## Change how it looks
 
@@ -630,7 +647,7 @@ These are for testing, so don't leave them running.
 - **Files stay on your server.** There's no cloud storage yet, so your upload speed is the limit.
 - **No separate accounts.** Everyone who can sign in to the manager can change everything.
 - **Download counts can be low.** A download that comes from a cache isn't counted.
-- **Pages are public.** Anyone who knows an address can open it.
+- **Pages are public.** Anyone who knows an address can open it, except files in a [private bucket](#private-files).
 
 ## License
 

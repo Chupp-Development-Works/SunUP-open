@@ -117,6 +117,63 @@ for (const form of document.querySelectorAll('form[data-confirm]')) {
   });
 }
 
+// Copying links to files. A private file asks what the link is for first.
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Link copied.');
+    return true;
+  } catch {
+    return false; // Browsers only allow this over https, and some only right after a click.
+  }
+}
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    if (!await copy(button.dataset.copy)) prompt('Copy this link', button.dataset.copy);
+  });
+}
+const linkWindow = document.getElementById('make-link');
+if (linkWindow) {
+  const form = linkWindow.querySelector('form');
+  const { path, label, new_label: newLabel, made } = form.elements;
+  const row = (input) => input.closest('label');
+  const pickLabel = () => {
+    const isNew = label.value === '';
+    row(newLabel).hidden = !isNew;
+    newLabel.required = isNew;
+  };
+  label.addEventListener('change', () => { pickLabel(); if (label.value === '') newLabel.focus(); });
+  for (const button of document.querySelectorAll('[data-link]')) {
+    button.addEventListener('click', () => {
+      path.value = button.dataset.link;
+      document.getElementById('link-file').textContent = button.dataset.link;
+      row(made).hidden = true;
+      linkWindow.showModal();
+      label.focus();
+    });
+  }
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const res = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      if (![...label.options].some((option) => option.value === data.label)) label.add(new Option(data.label), label.options.length - 1);
+      label.value = data.label;
+      newLabel.value = '';
+      pickLabel();
+      if (await copy(data.url)) return linkWindow.close();
+      // Couldn't copy by itself, so show it ready to copy by hand.
+      row(made).hidden = false;
+      made.value = data.url;
+      made.select();
+    } catch (error) {
+      linkWindow.close();
+      toast(error.message || 'The link could not be made.', 'error');
+    }
+  });
+}
+
 // The two sidebar menus: opening one, clicking elsewhere or pressing Escape closes the other.
 const menus = document.querySelectorAll('details.me');
 const closeMenus = (except) => menus.forEach((menu) => menu !== except && menu.removeAttribute('open'));

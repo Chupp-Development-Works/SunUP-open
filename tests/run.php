@@ -386,6 +386,48 @@ foreach (['mp4' => false, 'mp3' => false, 'pdf' => false, 'png' => false, 'svg' 
     check("a hosted $type file is " . ($locked ? 'locked down' : 'free to play'), $r['status'] === 200 && isset($r['headers']['content-security-policy']) === $locked && $r['headers']['x-content-type-options'] === 'nosniff', $r['headers']);
 }
 
+// Private buckets
+$form('/manage/buckets/new', ['name' => 'secret', 'private' => '1']);
+foreach (['a.txt', 'dir/b c.txt'] as $path) {
+    $made = http('POST', '/api/v1/buckets/secret/files', ['upload_id' => $up("body of $path", 'x.txt'), 'path' => $path], $auth)['json'];
+}
+check('an upload to a private bucket gives a link that opens', str_contains($made['url'], '/cdn/secret/dir/b%20c.txt?token=') && http('GET', $made['url'])['body'] === 'body of dir/b c.txt', $made);
+$link = fn (array $f) => http('POST', '/manage/buckets/secret/link', $f + ['csrf' => $csrf, 'path' => 'a.txt', 'label' => '', 'new_label' => 'Discord', 'days' => '0'], $cookie, false);
+$discord = $link([])['json'];
+$r = http('GET', $discord['url']);
+check('a labeled link opens the file', $r['status'] === 200 && $r['body'] === 'body of a.txt' && $r['headers']['cache-control'] === 'private, no-cache' && $r['headers']['x-robots-tag'] === 'noindex', $r['headers']);
+check('the link does not give away its label', stripos(http('GET', $discord['url'])['body'] . json_encode($r['headers']) . $discord['url'], 'discord') === false);
+$token = explode('?token=', $discord['url'])[1];
+$missing = http('GET', '/cdn/secret/nothing.txt');
+$flipped = ($token[0] === 'A' ? 'B' : 'A') . substr($token, 1);
+foreach (['no token' => '/cdn/secret/a.txt', 'an empty one' => '/cdn/secret/a.txt?token=', 'a wrong one' => "/cdn/secret/a.txt?token=$flipped", 'an array' => '/cdn/secret/a.txt?token[]=x', 'a made-up end date' => "/cdn/secret/a.txt?token=$token.zzzzzz", 'a missing bucket' => '/cdn/not-a-bucket/a.txt'] as $what => $path) {
+    $r = http('GET', $path);
+    check("private: $what looks like a missing file", $r['status'] === 404 && $r['body'] === str_replace('/cdn/secret/nothing.txt', explode('?', $path)[0], $missing['body']) && $r['headers']['cache-control'] === $missing['headers']['cache-control'], $r['status']);
+}
+check('a token opens only its own file', http('GET', "/cdn/secret/dir/b%20c.txt?token=$token")['status'] === 404);
+$soon = Links::url(Buckets::find('secret'), 'a.txt', 'Discord', 1);
+$works = http('GET', $soon)['status'];
+[$base36, $sig] = [base_convert((string) (time() + 9999), 10, 36), explode('.', explode('?token=', $soon)[1])[0]];
+sleep(2);
+check('a link ends on time, and nobody can extend it', $works === 200 && http('GET', $soon)['status'] === 404 && http('GET', "/cdn/secret/a.txt?token=$sig.$base36")['status'] === 404 && http('GET', "/cdn/secret/a.txt?token=$sig")['status'] === 404);
+check('labels ignore case', $link(['new_label' => ' discord '])['json'] === $discord);
+check('bad link requests', $link(['new_label' => ''])['status'] === 422 && $link(['new_label' => str_repeat('x', 41)])['status'] === 422 && $link(['days' => '5'])['status'] === 422 && $link(['path' => 'gone.txt'])['status'] === 404 && http('POST', '/manage/buckets/secret/link', ['path' => 'a.txt'], $cookie, false)['status'] === 403);
+$page = http('GET', '/manage/buckets/secret', null, $cookie)['body'];
+check('the manager offers the labels', str_contains($page, '<option>Default</option><option>Discord</option>') && str_contains($page, 'data-link="dir/b c.txt"'));
+$r = http('GET', '/manage/buckets/secret/open?path=dir/b%20c.txt', null, $cookie);
+check('the manager can open private files', $r['status'] === 302 && http('GET', $r['headers']['location'])['status'] === 200 && http('GET', '/manage/buckets/secret/open?path=a.txt')['headers']['location'] === "$url/manage/login");
+$id = Db::value("SELECT id FROM link_keys WHERE label = 'Discord'");
+check('opening a link is noted', Db::value('SELECT last_used_at FROM link_keys WHERE id = ?', [$id]) !== null && str_contains(http('GET', '/manage/buckets', null, $cookie)['body'], '<td>Discord</td>'));
+$form('/manage/links', ['id' => (string) $id]);
+check('turning a label off ends its links, and only those', http('GET', $discord['url'])['status'] === 404 && http('GET', $made['url'])['status'] === 200);
+$again = $link([])['json'];
+check('the label can be used again, with new links', $again['url'] !== $discord['url'] && http('GET', $again['url'])['status'] === 200 && http('GET', $discord['url'])['status'] === 404);
+check('other buckets stay public', http('GET', '/cdn/web/kind.mp4')['status'] === 200 && http('GET', '/cdn/web/kind.mp4')['headers']['cache-control'] === 'public, max-age=3600' && !isset(http('GET', '/cdn/web/kind.mp4')['headers']['x-robots-tag']));
+$form('/manage/buckets/secret', ['max_age' => '3600', 'private' => '0']);
+check('a private bucket can be made public', http('GET', '/cdn/secret/a.txt')['status'] === 200 && http('GET', $again['url'])['status'] === 200);
+$form('/manage/buckets/secret', ['max_age' => '3600', 'private' => '1']);
+check('and private again', http('GET', '/cdn/secret/a.txt')['status'] === 404);
+
 // A second address that's only for files
 if (!$external) {
     putenv('FILES_URL=http://127.0.0.1:18082');

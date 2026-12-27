@@ -159,6 +159,19 @@ summary { cursor: pointer; }
 .as-table table { max-width: 22rem; margin-top: .5rem; }
 .as-table :is(th, td) { padding: .3rem 0; }
 
+/* Files */
+.row-actions { white-space: nowrap; }
+td.row-actions > :is(form, button) { display: inline-block; margin-left: .4rem; vertical-align: middle; }
+td.row-actions { text-align: right; }
+.choices { border: 0; padding: 0; display: grid; gap: .8rem; }
+.choices legend { float: left; width: 100%; padding: 0; font-size: 1.0625rem; font-weight: 700; margin-bottom: .1rem; }
+.choices label { display: flex; align-items: start; gap: .7rem; cursor: pointer; clear: both; }
+.choices input { width: 1.1rem; height: 1.1rem; min-height: 0; margin: .2rem 0 0; flex: none; accent-color: var(--pick); }
+.choices .hint { display: block; }
+form:has([name="private"][value="1"]:checked) .only-public, form:has([name="private"][value="0"]:checked) .only-private { display: none; }
+label[hidden] { display: none; }
+.wrap { overflow-wrap: anywhere; }
+
 /* Look */
 fieldset { margin: 0; min-width: 0; }
 fieldset.card legend { float: left; width: 100%; padding: 0; font-size: 1.0625rem; font-weight: 700; }
