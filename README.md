@@ -9,18 +9,45 @@ A self-hosted home for your software downloads. Publish a release once and get a
 
 One container, PHP and SQLite, no build step and no packages to install.
 
-## Start
+## Install
+
+You need a Linux server you can sign in to as root. Run:
 
 ```sh
-git clone https://github.com/Chupp-Development-Works/SunUP-open.git
-cd SunUP-open
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/Chupp-Development-Works/SunUP-open/main/install.sh)"
+```
+
+It asks for your web address, installs Docker if it is missing, starts SunUP, and shows you the admin password. If `curl` is missing, run `apt update && apt install -y curl` first.
+
+Then sign in at `/admin`, add a project, and publish.
+
+**Update:** run the same command again. Your settings and files are kept.
+
+**Back up:** everything is in `/opt/sunup/data`, and your settings are in `/opt/sunup/.env`. Stop SunUP with `docker compose stop`, copy both, and start it with `docker compose start`.
+
+### On Proxmox
+
+Give SunUP its own unprivileged Debian container with 1 GB of memory or more. Docker needs two features, which you turn on from the Proxmox host:
+
+```sh
+pct set <ID> --features nesting=1,keyctl=1
+pct reboot <ID>
+```
+
+Then run the install command inside the container.
+
+### With a Cloudflare tunnel
+
+Add a public hostname for each address you gave the installer, both going to `http://<container IP>:8080`. You don't need nginx in between.
+
+### By hand
+
+```sh
+git clone https://github.com/Chupp-Development-Works/SunUP-open.git /opt/sunup
+cd /opt/sunup
 cp .env.example .env    # set APP_URL and ADMIN_PASSWORD
 docker compose up -d --build
 ```
-
-Sign in at `/admin`, add a project, and publish.
-
-Everything lives in `./data`. To back up, stop the container and copy that folder.
 
 ## Publish
 
@@ -114,7 +141,7 @@ Set `owner/repository` in the project settings. New GitHub releases are copied o
 - Set `APP_URL` to the public `https://` address, so sign-in cookies are marked secure.
 - Set `FILES_URL` to a second address for the same container, so hosted files never share an address with the admin area.
 - Set `TRUSTED_IP_HEADER`, so sign-in limits apply per visitor and not to the proxy.
-- Cloudflare's terms restrict serving large files through its proxy when they are stored elsewhere. For big downloads, use a DNS-only record for `FILES_URL`.
+- Cloudflare's terms restrict serving large files through its proxy when they are stored elsewhere. For big downloads without a tunnel, use a DNS-only record for `FILES_URL`. A tunnel always goes through the proxy.
 
 ## Limits
 
