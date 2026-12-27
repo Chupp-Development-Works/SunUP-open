@@ -174,7 +174,7 @@ Then [add your addresses](#add-your-addresses).
 
 ### 4. Lock the manager
 
-The manager has a password. This puts a Cloudflare sign-in in front of it, so nobody else even reaches the password page. You can skip it and come back later, because the password still protects the manager.
+This makes your Cloudflare sign-in the only one. After it, you don't need SunUP's password any more. You can skip this step and come back later, because until then the password protects the manager.
 
 1. In the Cloudflare dashboard, open **Zero Trust**. The first time, it asks for a team name, a plan and payment details. Choose the **Free** plan. It still asks for payment details, but Cloudflare says you won't be charged.
 2. Go to **Integrations**, then **Identity providers**. If **One-time PIN** isn't in your list, select **Add new identity provider**, then **One-time PIN**. It emails you a code when you sign in.
@@ -182,14 +182,17 @@ The manager has a password. This puts a Cloudflare sign-in in front of it, so no
 4. Select **Add public hostname**. Enter `downloads` as the subdomain, choose your domain, and enter `admin` as the path. Don't leave the path empty, or everyone will have to sign in to download.
 5. Under **Access policies**, create a policy with the action **Allow** that includes **Emails**, and enter only your own email address.
 6. Select **Create**.
+7. Open `https://downloads.example.com/admin`. Cloudflare asks who you are, and then SunUP asks for its password one last time. Leave **From now on, only ask Cloudflare** ticked, and sign in.
 
-To check it, open `https://downloads.example.com/admin/projects` in a private window. Cloudflare should ask who you are, before you see anything from SunUP. Then open `https://downloads.example.com` there too. That one should open without signing in.
+To check it, open `https://downloads.example.com/admin/projects` in a private window. Only Cloudflare should ask who you are. Then open `https://downloads.example.com` there too. That one should open without signing in.
+
+Everyone your Cloudflare policy allows can now use the manager, so keep it to your own email address.
 
 Your apps, the download button and the [terminal tool](#publish-from-a-terminal) aren't affected.
 
 ### 5. Publish something
 
-Everything here is done in the manager, at `https://downloads.example.com/admin`. Sign in with the password from step 2.
+Everything here is done in the manager, at `https://downloads.example.com/admin`. If you skipped step 4, sign in with the password from step 2.
 
 1. **Add a project.** On the **Projects** tab, select **Add project**. Enter a name and an address, such as `my-app`. Its page is then at `/my-app`.
 2. **Make it yours.** On the project's **Settings** tab, add a tagline, your website and a color.
@@ -202,6 +205,16 @@ That's all you need. When you're ready:
 - [Put a download button on your website](#download-button-for-your-website).
 - [Have your app check for updates](#update-checks-in-your-app).
 - [Set up backups](#back-up).
+
+### Go back to the password
+
+In the manager, select the circle at the bottom of the sidebar, then **Use the password instead**. If you can't get into the manager, run this on your server as root:
+
+```sh
+su -s /bin/sh www-data -c 'php /opt/sunup/bin/console use-password'
+```
+
+With Docker, run `docker compose exec -u www-data sunup php bin/console use-password` in `/opt/sunup`. The password is in the [settings file](#settings).
 
 ## Start and stop SunUP
 
@@ -235,10 +248,10 @@ Open `downloads.example.com/admin` and sign in.
 At the bottom of the sidebar:
 
 - **Version** checks for updates. When there's a newer one, a yellow button appears above it.
-- The bell shows the last 50 changes, and whether they came from the manager, a token or GitHub.
-- The circle lets you sign out.
+- The bell shows the last 50 changes and who made them. That's an email address, a token's name or GitHub.
+- The circle shows who you're signed in as, and lets you sign out. You can also switch between Cloudflare and the password there.
 
-After ten wrong passwords, an address has to wait 15 minutes. Changing the password signs everyone out.
+If you use the password, an address has to wait 15 minutes after ten wrong tries. Changing the password signs everyone out.
 
 ### Projects
 
@@ -456,7 +469,7 @@ Use the public key built into your app, not one it downloads. Refuse older versi
 | Setting | Required | What it does |
 | --- | --- | --- |
 | `APP_URL` | Yes | The site's public address, without a slash at the end. |
-| `ADMIN_PASSWORD` | Yes | At least 12 characters. Put it in single quotes if it has `$` or `#` in it. |
+| `ADMIN_PASSWORD` | Yes | At least 12 characters. It isn't used while Cloudflare is your only sign-in, but keep it as your way back in. Put it in single quotes if it has `$` or `#` in it. |
 | `SITE_NAME` | No | The name at the top of your download pages. |
 | `FILES_URL` | No | A second address just for files. |
 | `TRUSTED_IP_HEADER` | No | The header your proxy puts the visitor's IP address in. It's `CF-Connecting-IP` for Cloudflare. Leave it empty if nothing is in front of SunUP. |
@@ -518,6 +531,8 @@ With Docker, copy `data` and `.env` from `/opt/sunup` while it's stopped.
 | "Admin sign-in is off" | `ADMIN_PASSWORD` is missing or shorter than 12 characters. |
 | "Too many attempts" when you've only tried once | SunUP sees every visitor as your proxy. Set `TRUSTED_IP_HEADER`. |
 | You forgot the password | It's in the [settings file](#settings). |
+| SunUP asks for a password after the Cloudflare sign-in | Enter it once more, with **From now on, only ask Cloudflare** ticked. If that isn't there, [update SunUP](#update-sunup), and check that the Access application covers `admin`. |
+| "Sign in through Cloudflare", but you can't | The Access application is gone, or was made again. [Go back to the password](#go-back-to-the-password), then switch to Cloudflare again. |
 | A release isn't on the download page | It may be a draft, on another channel, or at less than 100% rollout. |
 | An app isn't offered an update | The release needs a file for its `os` and `arch`. Check its channel and rollout too. |
 | "This project only accepts signed files" | Publish from a terminal with `SUNUP_KEY` set, or clear the public signing key in the project's settings. |
@@ -551,7 +566,7 @@ These are for testing, so don't leave them running.
 - **Not for lots of large files through a tunnel.** Cloudflare restricts sending those when they're stored on your own server. Small apps are usually fine. For more, send `files.example.com` through a proxy of your own.
 - **Offline means offline.** If your server is down, so are your downloads.
 - **Files stay on your server.** There's no cloud storage yet, so your upload speed is the limit.
-- **One sign-in.** There's a single password, with no separate accounts.
+- **No separate accounts.** Everyone who can sign in to the manager can change everything.
 - **Download counts can be low.** A download that comes from a cache isn't counted.
 - **Pages are public.** Anyone who knows an address can open it.
 

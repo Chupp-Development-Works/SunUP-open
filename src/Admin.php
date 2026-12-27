@@ -7,24 +7,21 @@ final class Admin
     public static function handle(string $method, array $p): never
     {
         header('Cache-Control: no-store');
-        if ($p === ['login']) {
-            if ($method === 'POST') {
-                // Login has no CSRF token yet; SameSite=Strict and this header check cover it.
-                if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) {
-                    throw new HttpError(403, 'Sign in from this site.');
-                }
-                try {
-                    Auth::login(input($_POST, 'password'));
-                } catch (HttpError $e) {
-                    Site::render('admin/login', ['title' => 'Sign in', 'error' => $e->getMessage()], $e->status);
-                }
+        $visitor = CloudflareAccess::visitor();
+        if (CloudflareAccess::isOn()) {
+            if (!$visitor) {
+                Site::render('admin/blocked', ['title' => 'Sign in through Cloudflare'], 403);
+            }
+            Auth::continueAs($visitor);
+            if ($p === ['login']) {
                 redirect(app_url('/admin'));
             }
-            Site::render('admin/login', ['title' => 'Sign in', 'error' => '']);
-        }
-        if (!Auth::isAdmin()) {
+        } elseif ($p === ['login']) {
+            self::login($method, $visitor);
+        } elseif (!Auth::isAdmin()) {
             redirect(app_url('/admin/login'));
         }
+        Activity::$who = $_SESSION['who'] ?? 'Manager';
         if ($method === 'POST') {
             Auth::checkCsrf(input($_POST, 'csrf'));
             try {
@@ -36,6 +33,35 @@ final class Admin
             redirect(app_url($back));
         }
         self::get($p);
+    }
+
+    private static function login(string $method, ?array $visitor): never
+    {
+        $error = '';
+        $status = 200;
+        if ($method === 'POST') {
+            // Login has no CSRF token yet; SameSite=Strict and this header check cover it.
+            if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) {
+                throw new HttpError(403, 'Sign in from this site.');
+            }
+            try {
+                Auth::login(input($_POST, 'password'));
+                if ($visitor && input($_POST, 'only_cloudflare') === '1') {
+                    self::trustCloudflare($visitor);
+                }
+                redirect(app_url('/admin'));
+            } catch (HttpError $e) {
+                [$error, $status] = [$e->getMessage(), $e->status];
+            }
+        }
+        Site::render('admin/login', ['title' => 'Sign in', 'error' => $error, 'visitor' => $visitor], $status);
+    }
+
+    private static function trustCloudflare(array $visitor): void
+    {
+        CloudflareAccess::turnOn($visitor);
+        Activity::$who = $visitor['email'];
+        Activity::add('Made Cloudflare the only sign-in');
     }
 
     /** The manager page a form was sent from. */
@@ -68,6 +94,7 @@ final class Admin
         unset($_SESSION['flash']);
         Site::render("admin/$template", $vars + [
             'admin' => true, 'flash' => $flash, 'csrf' => '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">',
+            'cloudflare' => CloudflareAccess::isOn(), 'who' => $_SESSION['who'] ?? 'Manager', 'visitor' => CloudflareAccess::visitor(),
             'section' => '', 'activity' => Activity::latest(), 'newer' => Updates::newer(),
         ]);
     }
@@ -149,7 +176,22 @@ final class Admin
         switch ($p[0] ?? '') {
             case 'logout':
                 Auth::logout();
+                if (CloudflareAccess::isOn()) {
+                    // A page of its own, because the browser won't let a form redirect on to Cloudflare's site.
+                    header('Refresh: 0; url=/cdn-cgi/access/logout');
+                    Site::render('admin/signed-out', ['title' => 'Signing out']);
+                }
                 return '/admin/login';
+            case 'sign-in':
+                if (input($_POST, 'with') === 'cloudflare') {
+                    self::trustCloudflare(CloudflareAccess::visitor() ?? throw new HttpError(409, 'This visit did not come through Cloudflare Access, so nothing was changed.'));
+                } elseif (strlen(env('ADMIN_PASSWORD')) < 12) {
+                    throw new HttpError(409, 'Set ADMIN_PASSWORD to at least 12 characters first, so you can get back in.');
+                } else {
+                    CloudflareAccess::turnOff();
+                    Activity::add('Went back to signing in with the password');
+                }
+                return '/admin';
             case 'projects':
                 return ($p[1] ?? '') === 'new' ? self::createProject() : self::postProject(Releases::project($p[1] ?? ''), array_slice($p, 2));
             case 'buckets':

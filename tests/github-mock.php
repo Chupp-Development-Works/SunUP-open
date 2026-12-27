@@ -1,6 +1,10 @@
 <?php
 // Stands in for api.github.com: php -S 127.0.0.1:PORT tests/github-mock.php
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($path === '/certs') {
+    readfile(getenv('TEST_CERTS'));
+    return;
+}
 if ($path === '/VERSION') {
     echo "99.0.0\n";
     return;

@@ -7,7 +7,13 @@ require __DIR__ . '/../src/bootstrap.php';
 /*
  * tick   run every minute: GitHub sync when due, cleanup, and a daily look for a newer version
  * token  create an API token that can change everything: bin/console token "CI"
+ * use-password  stop using Cloudflare to sign in, if you can't get into the manager any more
  */
+// As root, SQLite would leave files behind that the web server can't write to.
+if (function_exists('posix_geteuid') && posix_geteuid() === 0 && is_dir(data_dir()) && fileowner(data_dir()) !== 0) {
+    fwrite(STDERR, "Run this as the web server's user:\n  su -s /bin/sh www-data -c 'php " . __FILE__ . ' ' . ($argv[1] ?? '') . "'\n");
+    exit(1);
+}
 switch ($argv[1] ?? '') {
     case 'tick':
         Db::pdo();
@@ -24,7 +30,13 @@ switch ($argv[1] ?? '') {
     case 'token':
         echo Auth::createToken($argv[2] ?? 'console', null) . "\n";
         break;
+    case 'use-password':
+        CloudflareAccess::turnOff();
+        Activity::$who = 'Terminal';
+        Activity::add('Went back to signing in with the password');
+        echo "Done. Sign in with ADMIN_PASSWORD from your settings.\n";
+        break;
     default:
-        fwrite(STDERR, "Usage: bin/console tick | token <name>\n");
+        fwrite(STDERR, "Usage: bin/console tick | token <name> | use-password\n");
         exit(1);
 }

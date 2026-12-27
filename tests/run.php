@@ -11,7 +11,7 @@ $port = 18080;
 $external = getenv('TEST_URL') ?: null;
 $url = $external ?: "http://127.0.0.1:$port";
 $data = getenv('DATA_DIR') ?: sys_get_temp_dir() . '/sunup-test-' . bin2hex(random_bytes(4));
-foreach (['APP_URL' => $url, 'DATA_DIR' => $data, 'ADMIN_PASSWORD' => 'correct horse battery', 'GITHUB_API' => 'http://127.0.0.1:18081', 'PHP_CLI_SERVER_WORKERS' => '4', 'MAX_UPLOAD_MB' => '64', 'FILES_URL' => '', 'UPDATE_URL' => 'http://127.0.0.1:18081/VERSION'] as $k => $v) {
+foreach (['APP_URL' => $url, 'DATA_DIR' => $data, 'ADMIN_PASSWORD' => 'correct horse battery', 'GITHUB_API' => 'http://127.0.0.1:18081', 'PHP_CLI_SERVER_WORKERS' => '4', 'MAX_UPLOAD_MB' => '64', 'FILES_URL' => '', 'UPDATE_URL' => 'http://127.0.0.1:18081/VERSION', 'ACCESS_CERTS_URL' => 'http://127.0.0.1:18081/certs', 'TEST_CERTS' => sys_get_temp_dir() . '/sunup-test-certs-' . getmypid()] as $k => $v) {
     putenv("$k=$v");
 }
 $root = dirname(__DIR__);
@@ -299,6 +299,65 @@ check('update check', $form('/admin/update', []) === "$url/admin/update" && Upda
 file_put_contents("$dir/settings.env", "# comment\nSUNUP_TEST_A='x \$y #z'\nSUNUP_TEST_B=plain\nAPP_URL=ignored\n");
 load_settings("$dir/settings.env");
 check('settings file', env('SUNUP_TEST_A') === 'x $y #z' && env('SUNUP_TEST_B') === 'plain' && env('APP_URL') === $url);
+// Cloudflare Access as the only sign-in
+$rsa = openssl_pkey_new(['private_key_bits' => 2048]);
+$stranger = openssl_pkey_new(['private_key_bits' => 2048]);
+file_put_contents(getenv('TEST_CERTS'), json_encode(['public_certs' => [['kid' => 'k1', 'cert' => openssl_pkey_get_details($rsa)['key']]]]));
+$b64 = fn (string $x) => rtrim(strtr(base64_encode($x), '+/', '-_'), '=');
+$jwt = function (array $claims = [], array $head = [], $key = null) use ($rsa, $b64): string {
+    $claims += ['iss' => 'https://team.cloudflareaccess.com', 'aud' => ['app-aud'], 'email' => 'me@example.com', 'type' => 'app', 'iat' => time(), 'nbf' => time(), 'exp' => time() + 600];
+    $body = $b64(json_encode($head + ['alg' => 'RS256', 'kid' => 'k1'])) . '.' . $b64(json_encode($claims));
+    openssl_sign($body, $sig, $key ?? $rsa, OPENSSL_ALGO_SHA256);
+    return $body . '.' . $b64($sig);
+};
+$cf = fn (string $token) => ["Cf-Access-Jwt-Assertion: $token"];
+$sess = fn (array $r) => 'Cookie: ' . explode(';', $r['headers']['set-cookie'] ?? '')[0];
+check('no Cloudflare, no offer', !str_contains(http('GET', '/admin/login')['body'], 'only_cloudflare'));
+check('Cloudflare alone does not skip the password while off', http('GET', '/admin', null, $cf($jwt()))['headers']['location'] === "$url/admin/login");
+check('offer names the visitor', str_contains(http('GET', '/admin/login', null, $cf($jwt()))['body'], 'me@example.com'));
+check('wrong password switches nothing', http('POST', '/admin/login', ['password' => 'nope', 'only_cloudflare' => '1'], $cf($jwt()), false)['status'] === 403 && !CloudflareAccess::isOn());
+http('POST', '/admin/login', ['password' => 'correct horse battery', 'only_cloudflare' => '1'], $cf($jwt()), false);
+check('switched on', CloudflareAccess::isOn());
+$r = http('GET', '/admin', null, $cf($jwt()));
+check('no password any more', $r['status'] === 200 && str_contains($r['body'], 'Signed in with Cloudflare') && str_contains($r['body'], 'me@example.com'), $r['status']);
+check('sign-in page is skipped', http('GET', '/admin/login', null, $cf($jwt()))['headers']['location'] === "$url/admin");
+check('cookie works too', http('GET', '/admin', null, ['Cookie: CF_Authorization=' . $jwt()])['status'] === 200);
+check('old password session is out', http('GET', '/admin', null, $cookie)['status'] === 403 && http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 401);
+check('password is not accepted', http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false)['status'] === 403);
+foreach ([
+    'nothing' => '', 'garbage' => 'a.b.c', 'expired' => $jwt(['exp' => time() - 1]), 'not valid yet' => $jwt(['nbf' => time() + 600]),
+    'another application' => $jwt(['aud' => ['other-aud']]), 'another team' => $jwt(['iss' => 'https://evil.cloudflareaccess.com']),
+    'a made-up issuer' => $jwt(['iss' => 'https://team.cloudflareaccess.com.evil.example']), 'a service token' => $jwt(['email' => '', 'common_name' => 'bot']),
+    'signed by a stranger' => $jwt([], [], $stranger), 'unknown key' => $jwt([], ['kid' => 'k9']), 'no signature' => preg_replace('/[^.]+$/', '', $jwt([], ['alg' => 'none'])),
+    'HMAC with the public key' => (function () use ($b64, $rsa) {
+        $t = $b64('{"alg":"HS256","kid":"k1"}') . '.' . $b64(json_encode(['iss' => 'https://team.cloudflareaccess.com', 'aud' => ['app-aud'], 'email' => 'me@example.com', 'exp' => time() + 600]));
+        return $t . '.' . $b64(hash_hmac('sha256', $t, openssl_pkey_get_details($rsa)['key'], true));
+    })(),
+    'edited' => (function () use ($jwt, $b64) {
+        [$h, $c, $sig] = explode('.', $jwt());
+        return "$h." . $b64(str_replace('me@example.com', 'you@example.com', base64_decode(strtr($c, '-_', '+/')))) . ".$sig";
+    })(),
+] as $why => $token) {
+    check("refused: $why", http('GET', '/admin', null, $token === '' ? [] : $cf($token))['status'] === 403);
+}
+$r = http('GET', '/admin', null, $cf($jwt(['exp' => time() + 3])));
+preg_match('/data-csrf="([a-f0-9]+)"/', $r['body'], $m);
+$api = fn () => http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [$sess($r), "X-CSRF: {$m[1]}"])['status'];
+check('uploads work in the same session', $api() === 201);
+sleep(4);
+check('and end with the Cloudflare sign-in', $api() === 401);
+$token = $jwt();
+$r = http('GET', '/admin/projects', null, $cf($token));
+preg_match('/data-csrf="([a-f0-9]+)"/', $r['body'], $m);
+$as = [$sess($r), ...$cf($token)];
+check('changes still need the form token', http('POST', '/admin/projects/new', ['slug' => 'viacf', 'name' => 'Via CF'], $as, false)['status'] === 403);
+http('POST', '/admin/projects/new', ['slug' => 'viacf', 'name' => 'Via CF', 'csrf' => $m[1]], $as, false);
+check('activity shows the email', (array_column(Activity::latest(), 'who', 'what')['Added the project Via CF'] ?? '') === 'me@example.com');
+$out = http('POST', '/admin/logout', ['csrf' => $m[1]], $as, false);
+check('signs out of Cloudflare too', $out['status'] === 200 && str_contains($out['headers']['refresh'] ?? '', '/cdn-cgi/access/logout'));
+CloudflareAccess::turnOff();
+check('back to the password', http('GET', '/admin', null, $cf($jwt()))['headers']['location'] === "$url/admin/login" && http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false)['status'] === 303);
+unlink(getenv('TEST_CERTS'));
 for ($i = 0; $i < 10; $i++) {
     $r = http('POST', '/admin/login', ['password' => 'nope'], [], false);
 }

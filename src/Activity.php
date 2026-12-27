@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** What was changed, when, and by whom: the manager, an API token by name, or the GitHub mirror. */
+/** What was changed, when, and by whom: a Cloudflare email address, "Manager" for the password, an API token by name, or the GitHub mirror. */
 final class Activity
 {
     public static string $who = 'Manager';

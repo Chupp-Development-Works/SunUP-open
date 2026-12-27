@@ -27,13 +27,35 @@ final class Auth
             return false;
         }
         self::startSession();
-        // Tied to the password, so changing ADMIN_PASSWORD signs everyone out.
-        return isset($_SESSION['admin']) && hash_equals(self::fingerprint(), $_SESSION['admin']);
+        return isset($_SESSION['admin']) && hash_equals(self::fingerprint(), $_SESSION['admin'])
+            && time() < ($_SESSION['until'] ?? PHP_INT_MAX);
     }
 
+    /** Tied to how people sign in, so changing the password or switching to Cloudflare signs everyone out. */
     private static function fingerprint(): string
     {
-        return hash('sha256', 'sunup-session|' . env('ADMIN_PASSWORD'));
+        return hash('sha256', CloudflareAccess::isOn()
+            ? 'sunup-access|' . CloudflareAccess::fingerprint()
+            : 'sunup-session|' . env('ADMIN_PASSWORD'));
+    }
+
+    /**
+     * Signs in someone Cloudflare has already checked. The session is needed because Access only
+     * covers /admin, and uploads go to /api. It ends when the Cloudflare sign-in does.
+     */
+    public static function continueAs(array $visitor): void
+    {
+        if (!self::isAdmin() || $_SESSION['who'] !== $visitor['email']) {
+            self::newSession($visitor['email']);
+        }
+        $_SESSION['until'] = $visitor['exp'];
+    }
+
+    private static function newSession(string $who): void
+    {
+        self::startSession();
+        session_regenerate_id(true);
+        $_SESSION = ['admin' => self::fingerprint(), 'csrf' => bin2hex(random_bytes(32)), 'who' => $who];
     }
 
     private static function clientIp(): string
@@ -59,9 +81,7 @@ final class Auth
             Db::insert('login_failures', ['ip' => $ip, 'at' => time()]);
             throw new HttpError(403, 'Wrong password.');
         }
-        self::startSession();
-        session_regenerate_id(true);
-        $_SESSION = ['admin' => self::fingerprint(), 'csrf' => bin2hex(random_bytes(32))];
+        self::newSession('Manager');
     }
 
     public static function logout(): void
@@ -108,6 +128,7 @@ final class Auth
         }
         if (self::isAdmin()) {
             self::checkCsrf($_SERVER['HTTP_X_CSRF'] ?? '');
+            Activity::$who = $_SESSION['who'] ?? 'Manager';
             return;
         }
         throw new HttpError(401, 'Send an API token: Authorization: Bearer dl_...');
