@@ -160,7 +160,30 @@ summary { cursor: pointer; }
 .as-table :is(th, td) { padding: .3rem 0; }
 
 /* Files */
-.row-actions { white-space: nowrap; }
+.crumbs { overflow-wrap: anywhere; }
+.crumbs span { color: var(--soft); }
+.search { flex: 0 1 18rem; }
+.pick { width: 1%; padding-right: 0; }
+.pick input { display: block; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; accent-color: var(--pick); cursor: pointer; }
+.file { display: flex; align-items: center; gap: .85rem; }
+.file > span:last-child { white-space: normal; overflow-wrap: anywhere; min-width: 9rem; }
+.thumb { flex: none; width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: var(--well); color: var(--soft); font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.file-list td { padding-block: .5rem; }
+/* Only there once something is picked. */
+.picked-bar { display: none; align-items: center; gap: .75rem; margin: .75rem 1.25rem 0; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--well); border: 1px solid var(--line); }
+#files:has(.pick input:checked) .picked-bar { display: flex; }
+.picked-bar strong { margin-right: auto; font-weight: 600; }
+.window { display: grid; gap: 1rem; }
+.window .line { flex-wrap: nowrap; align-items: center; }
+.window .wraps { flex-wrap: wrap; }
+#preview { width: min(56rem, calc(100vw - 2rem)); }
+#preview details form { margin-top: .75rem; }
+.preview-stage { display: grid; place-items: center; min-height: 9rem; border-radius: 10px; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
+.preview-stage :is(img, video) { display: block; max-width: 100%; max-height: 60dvh; }
+.preview-stage audio { width: min(30rem, 90%); }
+.row-actions, .row-actions button { white-space: nowrap; }
 td.row-actions > :is(form, button) { display: inline-block; margin-left: .4rem; vertical-align: middle; }
 td.row-actions { text-align: right; }
 .choices { border: 0; padding: 0; display: grid; gap: .8rem; }
@@ -290,6 +313,12 @@ body.plain { display: grid; grid-template-columns: minmax(0, 1fr); place-items: 
   aside nav { grid-area: 3 / 1 / 4 / 3; flex-direction: row; gap: 0; padding: .35rem .35rem max(.35rem, env(safe-area-inset-bottom)); }
   aside nav a { flex: 1 1 auto; min-width: 0; justify-content: center; padding: .7rem .2rem; font-size: .875rem; }
   .top { flex-wrap: wrap; }
+  .search { flex-basis: 100%; }
+  .file-list :is(th, td):nth-child(3), .file-list :is(th, td):nth-child(4) { display: none; }
+  .file-list td { white-space: normal; }
+  .file-list :is(th, td) { padding-inline: .75rem 0; }
+  .file-list :is(th, td):last-child { padding-right: .75rem; }
+  .file > span:last-child { min-width: 6rem; }
   .numbers { column-gap: 1.25rem; }
   .switch button, #live-close { padding-inline: .7rem; }
   .facts { grid-template-columns: 1fr 1fr; }

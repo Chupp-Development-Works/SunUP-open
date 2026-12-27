@@ -413,7 +413,7 @@ check('a link ends on time, and nobody can extend it', $works === 200 && http('G
 check('labels ignore case', $link(['new_label' => ' discord '])['json'] === $discord);
 check('bad link requests', $link(['new_label' => ''])['status'] === 422 && $link(['new_label' => str_repeat('x', 41)])['status'] === 422 && $link(['days' => '5'])['status'] === 422 && $link(['path' => 'gone.txt'])['status'] === 404 && http('POST', '/manage/buckets/secret/link', ['path' => 'a.txt'], $cookie, false)['status'] === 403);
 $page = http('GET', '/manage/buckets/secret', null, $cookie)['body'];
-check('the manager offers the labels', str_contains($page, '<option>Default</option><option>Discord</option>') && str_contains($page, 'data-link="dir/b c.txt"'));
+check('the manager offers the labels', str_contains($page, '<option>Default</option><option>Discord</option>') && str_contains(http('GET', '/manage/buckets/secret?folder=dir', null, $cookie)['body'], 'data-link="dir/b c.txt"'));
 $r = http('GET', '/manage/buckets/secret/open?path=dir/b%20c.txt', null, $cookie);
 check('the manager can open private files', $r['status'] === 302 && http('GET', $r['headers']['location'])['status'] === 200 && http('GET', '/manage/buckets/secret/open?path=a.txt')['headers']['location'] === "$url/manage/login");
 $id = Db::value("SELECT id FROM link_keys WHERE label = 'Discord'");
@@ -427,6 +427,37 @@ $form('/manage/buckets/secret', ['max_age' => '3600', 'private' => '0']);
 check('a private bucket can be made public', http('GET', '/cdn/secret/a.txt')['status'] === 200 && http('GET', $again['url'])['status'] === 200);
 $form('/manage/buckets/secret', ['max_age' => '3600', 'private' => '1']);
 check('and private again', http('GET', '/cdn/secret/a.txt')['status'] === 404);
+
+// The Files tab
+$form('/manage/buckets/new', ['name' => 'tidy']);
+foreach (['one.txt', 'two.txt', 'pics/a.png', 'pics/deep/b.png', 'pics/deep/two.txt'] as $path) {
+    http('POST', '/api/v1/buckets/tidy/files', ['upload_id' => $up("tidy $path", 'x'), 'path' => $path], $auth);
+}
+$paths = fn () => array_column(Db::all("SELECT path FROM bucket_files WHERE bucket_id = (SELECT id FROM buckets WHERE name = 'tidy') ORDER BY path"), 'path');
+$list = fn (string $q) => http('GET', "/manage/buckets/tidy$q", null, $cookie)['body'];
+check('folders open one at a time', str_contains($list(''), '?folder=pics"') && str_contains($list(''), '>one.txt<') && !str_contains($list(''), 'data-path="pics') && str_contains($list('?folder=pics'), '?folder=pics%2Fdeep"') && str_contains($list('?folder=pics/deep'), '>b.png<'));
+check('search looks in every folder', str_contains($list('?search=TWO'), '>two.txt<') && str_contains($list('?search=TWO'), '>pics/deep/two.txt<') && !str_contains($list('?search=TWO'), '>one.txt<') && str_contains($list('?search=%3Cb%3E'), '&lt;b&gt;'));
+$do = fn (string $action, array $f, string $q = '') => $form("/manage/buckets/tidy/$action", $f, "/manage/buckets/tidy$q");
+check('move several, and return to the same folder', $do('files', ['do' => 'move', 'to' => '/new place/', 'paths' => ['one.txt', 'pics/a.png']], '?folder=pics&x=1') === "$url/manage/buckets/tidy?folder=pics" && $paths() === ['new place/a.png', 'new place/one.txt', 'pics/deep/b.png', 'pics/deep/two.txt', 'two.txt']);
+$do('files', ['do' => 'move', 'to' => 'same', 'paths' => ['two.txt', 'pics/deep/two.txt']]);
+$do('files', ['do' => 'move', 'to' => 'pics/deep', 'paths' => ['new place/one.txt', 'two.txt']]);
+$do('files', ['do' => 'move', 'to' => '../..', 'paths' => ['two.txt']]);
+$do('files', ['do' => 'move', 'to' => 'x', 'paths' => ['two.txt', 'nope.txt']]);
+$do('files', ['do' => 'delete', 'paths' => ['two.txt', 'nope.txt']]);
+$do('files', ['do' => 'delete']);
+check('a clash or a mistake changes nothing', $paths() === ['new place/a.png', 'new place/one.txt', 'pics/deep/b.png', 'pics/deep/two.txt', 'two.txt'], $paths());
+$do('rename', ['path' => 'two.txt', 'to' => 'page.svg']);
+$r = http('GET', '/cdn/tidy/page.svg');
+check('rename keeps the file and follows its new kind', $r['body'] === 'tidy two.txt' && $r['headers']['content-type'] === 'image/svg+xml' && isset($r['headers']['content-security-policy']) && http('GET', '/cdn/tidy/two.txt')['status'] === 404);
+$do('files', ['do' => 'delete', 'paths' => ['page.svg', 'pics/deep/two.txt']]);
+clearstatcache();
+check('delete several', $paths() === ['new place/a.png', 'new place/one.txt', 'pics/deep/b.png'] && !is_file(Storage::blobPath(hash('sha256', 'tidy two.txt'))) && is_file(Storage::blobPath(hash('sha256', 'tidy one.txt'))));
+$form('/manage/buckets/tidy', ['max_age' => '60', 'private' => '1']);
+preg_match('#class="thumb"><img src="([^"]+)"#', $list('?folder=pics/deep'), $m);
+$keys = Db::value('SELECT COUNT(*) FROM link_keys');
+check('small pictures show in the list, private ones too', http('GET', html_entity_decode($m[1] ?? '/x'))['body'] === 'tidy pics/deep/b.png' && http('GET', explode('?', $m[1] ?? '/x')[0])['status'] === 404 && Db::value('SELECT COUNT(*) FROM link_keys') === $keys);
+$r = http('GET', '/api/v1/buckets/tidy/files?search=one', null, $auth);
+check('the API lists files, for tokens only', array_column($r['json']['files'], 'path') === ['new place/one.txt'] && http('GET', '/api/v1/buckets/tidy/files')['status'] === 401);
 
 // A second address that's only for files
 if (!$external) {

@@ -50,7 +50,7 @@ final class Buckets
             }
             Db::insert('bucket_files', [
                 'bucket_id' => $bucket['id'], 'path' => $path, 'size' => $file['size'], 'sha256' => $file['sha256'],
-                'mime' => self::MIME[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'application/octet-stream',
+                'mime' => self::mime($path),
                 'updated_at' => now(),
             ]);
             if ($old) {
@@ -61,15 +61,88 @@ final class Buckets
         return self::url($bucket['name'], $path);
     }
 
-    public static function deleteFile(array $bucket, string $path): void
+    /** What's inside a folder: its own folders with their totals, and its files. A search looks through everything. */
+    public static function look(array $bucket, string $folder, string $search): array
     {
-        Db::tx(function () use ($bucket, $path): void {
-            $row = Db::one('SELECT * FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $path])
-                ?? throw new HttpError(404, 'No such file.');
-            Db::run('DELETE FROM bucket_files WHERE id = ?', [$row['id']]);
-            Storage::release([$row['sha256']]);
-            Activity::add("Deleted {$bucket['name']}/$path");
+        $prefix = $folder === '' ? '' : "$folder/";
+        $folders = $files = [];
+        foreach (Db::all('SELECT * FROM bucket_files WHERE bucket_id = ? ORDER BY path COLLATE NOCASE', [$bucket['id']]) as $file) {
+            if ($search !== '') {
+                if (mb_stripos($file['path'], $search) !== false) {
+                    $files[] = $file;
+                }
+                continue;
+            }
+            if (!str_starts_with($file['path'], $prefix)) {
+                continue;
+            }
+            $rest = substr($file['path'], strlen($prefix));
+            if (!str_contains($rest, '/')) {
+                $files[] = $file;
+                continue;
+            }
+            $name = strstr($rest, '/', true);
+            $folders[$name] ??= ['name' => $name, 'path' => $prefix . $name, 'files' => 0, 'size' => 0];
+            $folders[$name]['files']++;
+            $folders[$name]['size'] += $file['size'];
+        }
+        return ['folders' => array_values($folders), 'files' => $files];
+    }
+
+    /** Every folder in the bucket, for picking where to move something. */
+    public static function folders(array $bucket): array
+    {
+        $folders = [];
+        foreach (Db::all('SELECT path FROM bucket_files WHERE bucket_id = ?', [$bucket['id']]) as $row) {
+            for ($dir = dirname($row['path']); $dir !== '.'; $dir = dirname($dir)) {
+                $folders[$dir] = true;
+            }
+        }
+        ksort($folders);
+        return array_map('strval', array_keys($folders));
+    }
+
+    /** @param array<string, string> $moves new path by old path. Either all of them happen or none. */
+    public static function move(array $bucket, array $moves): void
+    {
+        $moves = array_filter(array_map(self::cleanPath(...), $moves), fn (string $to, string|int $from) => $to !== (string) $from, ARRAY_FILTER_USE_BOTH);
+        if (count(array_unique($moves)) !== count($moves)) {
+            throw new HttpError(409, 'Two of those files have the same name, so they can\'t share a folder.');
+        }
+        Db::tx(function () use ($bucket, $moves): void {
+            foreach ($moves as $from => $to) {
+                if (Db::one('SELECT 1 FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $to])) {
+                    throw new HttpError(409, "There's already a file at $to.");
+                }
+                $done = Db::run('UPDATE bucket_files SET path = ?, mime = ? WHERE bucket_id = ? AND path = ?', [$to, self::mime($to), $bucket['id'], (string) $from]);
+                if ($done->rowCount() === 0) {
+                    throw new HttpError(404, "$from is gone.");
+                }
+            }
+            if ($moves) {
+                Activity::add(count($moves) === 1 ? "Moved {$bucket['name']}/" . array_key_first($moves) . ' to ' . current($moves) : 'Moved ' . count($moves) . " files in {$bucket['name']}");
+            }
         });
+    }
+
+    /** @param string[] $paths */
+    public static function deleteFiles(array $bucket, array $paths): void
+    {
+        Db::tx(function () use ($bucket, $paths): void {
+            $hashes = [];
+            foreach ($paths as $path) {
+                $hashes[] = Db::value('SELECT sha256 FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $path])
+                    ?: throw new HttpError(404, 'No such file.');
+                Db::run('DELETE FROM bucket_files WHERE bucket_id = ? AND path = ?', [$bucket['id'], $path]);
+            }
+            Storage::release($hashes);
+            Activity::add(count($paths) === 1 ? "Deleted {$bucket['name']}/{$paths[0]}" : 'Deleted ' . count($paths) . " files from {$bucket['name']}");
+        });
+    }
+
+    private static function mime(string $path): string
+    {
+        return self::MIME[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
     }
 
     public static function delete(array $bucket): void

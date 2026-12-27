@@ -117,6 +117,73 @@ for (const form of document.querySelectorAll('form[data-confirm]')) {
   });
 }
 
+// A picture that won't open shows its kind, like the other files.
+for (const img of document.querySelectorAll('.thumb img')) {
+  const name = () => img.replaceWith(img.closest('[data-path]').dataset.path.split('.').pop().slice(0, 4).toUpperCase());
+  if (img.complete && !img.naturalWidth && img.currentSrc) name();
+  else img.addEventListener('error', name);
+}
+
+// The list of files: picking several, and looking at one.
+const files = document.getElementById('files');
+if (files) {
+  const all = document.getElementById('pick-all');
+  const boxes = [...files.querySelectorAll('[name="paths[]"]')];
+  const picked = () => boxes.filter((box) => box.checked).length;
+  const count = () => {
+    document.getElementById('picked-count').textContent = `${picked()} picked`;
+    all.checked = boxes.length > 0 && picked() === boxes.length;
+    all.indeterminate = picked() > 0 && !all.checked;
+  };
+  all.addEventListener('change', () => { for (const box of boxes) box.checked = all.checked; count(); });
+  for (const box of boxes) box.addEventListener('change', count);
+  // Firefox keeps the ticks when the page is loaded again.
+  count();
+  files.addEventListener('submit', (event) => {
+    const what = picked() === 1 ? 'this file' : `these ${picked()} files`;
+    if (event.submitter?.value === 'delete' && !confirm(`Delete ${what}? Websites that use ${picked() === 1 ? 'it' : 'them'} will stop showing ${picked() === 1 ? 'it' : 'them'}.`)) event.preventDefault();
+  });
+}
+const preview = document.getElementById('preview');
+if (preview) {
+  const stage = preview.querySelector('.preview-stage');
+  const tags = { image: 'img', video: 'video', audio: 'audio' };
+  for (const link of document.querySelectorAll('[data-preview]')) {
+    link.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return; // They want a new tab.
+      event.preventDefault();
+      const { path, about } = link.dataset;
+      const tag = tags[link.dataset.preview];
+      const view = document.createElement(tag || 'p');
+      const failed = () => stage.replaceChildren(Object.assign(document.createElement('p'), { className: 'soft', textContent: 'Your browser can\u2019t show this file.' }));
+      if (tag) {
+        view.addEventListener('error', failed);
+        if (tag === 'img') view.alt = '';
+        else view.controls = true;
+        view.src = link.href;
+      } else {
+        view.className = 'soft';
+        view.textContent = 'There\u2019s no preview for this kind of file.';
+      }
+      stage.replaceChildren(view);
+      document.getElementById('preview-title').textContent = path.split('/').pop();
+      document.getElementById('preview-about').textContent = about;
+      document.getElementById('preview-open').href = link.href;
+      const form = preview.querySelector('form');
+      form.elements.path.value = path;
+      form.elements.to.value = path;
+      preview.querySelector('details').open = false;
+      preview.showModal();
+    });
+  }
+  // Stops a video from playing on, and from loading.
+  preview.addEventListener('close', () => {
+    const media = stage.querySelector('video, audio');
+    if (media) { media.pause(); media.removeAttribute('src'); media.load(); }
+    stage.replaceChildren();
+  });
+}
+
 // Copying links to files. A private file asks what the link is for first.
 async function copy(text) {
   try {

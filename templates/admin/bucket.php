@@ -1,28 +1,57 @@
-<?php $base = '/manage/buckets/' . $bucket['name']; $private = (bool) $bucket['private']; ?>
+<?php
+$base = '/manage/buckets/' . $bucket['name'];
+$private = (bool) $bucket['private'];
+$shown = array_slice($files, 0, 500);
+$crumbs = $folder === '' ? [] : explode('/', $folder);
+$in = fn (string $path) => "$base?folder=" . rawurlencode($path);
+?>
 <div class="top">
-  <div><a class="back" href="/manage/buckets">Files</a><h1><?= e($bucket['name']) ?></h1></div>
+  <div>
+    <div class="crumbs"><a href="/manage/buckets">Files</a><?php if ($crumbs || $search !== ''): ?> <span>/</span> <a href="<?= $base ?>"><?= e($bucket['name']) ?></a><?php endif ?><?php foreach (array_slice($crumbs, 0, -1) as $i => $c): ?> <span>/</span> <a href="<?= e($in(implode('/', array_slice($crumbs, 0, $i + 1)))) ?>"><?= e($c) ?></a><?php endforeach ?></div>
+    <h1><?= e($search !== '' ? "Files with \"$search\"" : ($crumbs ? end($crumbs) : $bucket['name'])) ?></h1>
+  </div>
+  <form class="search" role="search"><input type="search" name="search" value="<?= e($search) ?>" placeholder="Search <?= e($bucket['name']) ?>" aria-label="Search <?= e($bucket['name']) ?>"></form>
 </div>
 <div class="with-side">
 <div class="card">
-<?php if ($files): ?>
-  <div class="panel"><table>
-    <thead><tr><th>File</th><th class="num">Size</th><th>Updated</th><th></th></tr></thead>
+<?php if ($folders || $files): ?>
+  <form method="post" action="<?= $base ?>/files" id="files"><?= $csrf ?>
+  <div class="panel"><table class="file-list">
+    <thead><tr><th class="pick"><input type="checkbox" id="pick-all" aria-label="Pick every file here"<?= $files ? '' : ' disabled' ?>></th><th>Name</th><th class="num">Size</th><th>Updated</th><th></th></tr></thead>
     <tbody>
-<?php foreach ($files as $f): ?>
+<?php foreach ($folders as $d): ?>
     <tr>
-      <td><a href="<?= e($private ? "$base/open?path=" . rawurlencode($f['path']) : Buckets::url($bucket['name'], $f['path'])) ?>" target="_blank"><?= e($f['path']) ?></a></td>
+      <td class="pick"></td>
+      <td><a class="file" href="<?= e($in($d['path'])) ?>"><span class="thumb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500A1.500 1.500 0 0 1 4.500 5H9l2 2.500h8.500A1.500 1.500 0 0 1 21 9v8.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/></svg></span><span><?= e($d['name']) ?></span></a></td>
+      <td class="num"><?= human_size($d['size']) ?></td>
+      <td class="soft"><?= number_format($d['files']) ?> <?= $d['files'] === 1 ? 'file' : 'files' ?></td>
+      <td></td>
+    </tr>
+<?php endforeach ?>
+<?php foreach ($shown as $f):
+    $url = $private ? Links::forManager($bucket, $f['path']) : Buckets::url($bucket['name'], $f['path']);
+    // Bigger pictures would make the list slow to open.
+    $isSmallPicture = str_starts_with($f['mime'], 'image/') && $f['size'] <= 2_000_000;
+?>
+    <tr>
+      <td class="pick"><input type="checkbox" name="paths[]" value="<?= e($f['path']) ?>" aria-label="Pick <?= e($f['path']) ?>"></td>
+      <td><a class="file" href="<?= e($private ? "$base/open?path=" . rawurlencode($f['path']) : $url) ?>" target="_blank" data-preview="<?= e(strstr($f['mime'], '/', true)) ?>" data-path="<?= e($f['path']) ?>" data-about="<?= human_size((int) $f['size']) ?>, updated <?= human_date($f['updated_at']) ?>"><span class="thumb"><?php if ($isSmallPicture): ?><img src="<?= e($url) ?>" alt="" loading="lazy"><?php else: ?><?= e(strtoupper(substr(pathinfo($f['path'], PATHINFO_EXTENSION), 0, 4)) ?: 'FILE') ?><?php endif ?></span><span><?= e($search !== '' ? $f['path'] : basename($f['path'])) ?></span></a></td>
       <td class="num"><?= human_size((int) $f['size']) ?></td>
       <td><?= human_date($f['updated_at']) ?></td>
-      <td class="row-actions"><button type="button" <?= $private ? 'data-link="' . e($f['path']) . '"' : 'data-copy="' . e(Buckets::url($bucket['name'], $f['path'])) . '"' ?>>Copy link</button><form method="post" action="<?= $base ?>/file-delete" data-confirm="Delete <?= e($f['path']) ?>? Websites that use it will stop showing it."><?= $csrf ?><input type="hidden" name="path" value="<?= e($f['path']) ?>"><button class="danger">Delete</button></form></td>
+      <td class="row-actions"><button type="button" <?= $private ? 'data-link="' . e($f['path']) . '"' : 'data-copy="' . e($url) . '"' ?>>Copy link</button></td>
     </tr>
 <?php endforeach ?>
     </tbody>
   </table></div>
-<?php else: ?><p class="empty">No files yet.</p><?php endif ?>
+<?php if (count($files) > count($shown)): ?>  <p class="pad soft">Showing the first <?= count($shown) ?> of <?= number_format(count($files)) ?> files. Search to find the rest.</p>
+<?php endif ?>
+  <div class="picked-bar"><strong id="picked-count">Picked files</strong><button type="button" data-open="move-files">Move</button><button name="do" value="delete" class="danger">Delete</button></div>
+  </form>
+<?php else: ?><p class="empty"><?= $search !== '' ? 'No files with that in their name.' : ($folder !== '' ? 'This folder is empty.' : 'No files yet.') ?></p><?php endif ?>
   <form class="pad" data-upload="bucket" data-url="/api/v1/buckets/<?= e($bucket['name']) ?>/files">
     <?php require __DIR__ . '/drop.php' ?>
     <div class="fields two">
-      <label>Folder <input name="folder" placeholder="Optional"></label>
+      <label>Folder <input name="folder" value="<?= e($folder) ?>" placeholder="Optional" list="folders"></label>
       <button class="primary">Upload</button>
     </div>
   </form>
@@ -47,6 +76,28 @@
 </div>
 </div>
 </div>
+<datalist id="folders"><?php foreach ($allFolders as $d): ?><option value="<?= e($d) ?>"><?php endforeach ?></datalist>
+<dialog id="move-files" aria-labelledby="move-files-title">
+  <div class="window">
+    <h2 id="move-files-title">Move files</h2>
+    <label>Folder <input name="to" form="files" value="<?= e($folder) ?>" list="folders" placeholder="No folder"><span class="hint">A new name makes a new folder. Links to the old addresses stop working.</span></label>
+    <div class="actions"><button type="button" data-close>Cancel</button><button name="do" value="move" form="files" class="primary">Move</button></div>
+  </div>
+</dialog>
+<dialog id="preview" aria-labelledby="preview-title">
+  <div class="window">
+    <div class="line"><h2 id="preview-title" class="wrap"></h2><button type="button" data-close>Close</button></div>
+    <div class="preview-stage"></div>
+    <div class="line wraps"><p class="soft" id="preview-about"></p><a class="out" id="preview-open" target="_blank">Open it by itself</a></div>
+    <details><summary>Rename or move</summary>
+      <form method="post" action="<?= $base ?>/rename"><?= $csrf ?>
+        <input type="hidden" name="path">
+        <label>Folder and name <input name="to" required maxlength="400"><span class="hint">Links to the old address stop working.</span></label>
+        <div class="actions"><button class="primary">Save</button></div>
+      </form>
+    </details>
+  </div>
+</dialog>
 <?php if ($private): ?>
 <dialog id="make-link" aria-labelledby="make-link-title">
   <form method="post" action="<?= $base ?>/link"><?= $csrf ?>

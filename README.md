@@ -320,6 +320,8 @@ Changed your mind? Select **Restore version**.
 
 Any website can use these files. If you replace one, visitors can see the old copy until the bucket's cache time runs out, which is an hour unless you change it.
 
+Select a file to see it, or to rename or move it. Tick several to move or delete them together. Moving a file changes its address.
+
 ### Private files
 
 Open a bucket and choose **Only people with a link from me**. From then on, its files only open with a link you made. Without one, people see "File not found", as if the file isn't there.

@@ -32,6 +32,8 @@ final class Site
         ];
         if ($isAdmin) {
             $csp[] = "frame-src 'self'";
+            // The preview on the Files tab plays sound and video from the files address.
+            $csp[] = "media-src 'self'" . (has_separate_files_host() ? ' ' . files_url() : '');
         }
         http_response_code($status);
         header('Content-Type: text/html; charset=utf-8');

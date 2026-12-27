@@ -68,7 +68,13 @@ final class Admin
     private static function cameFrom(): string
     {
         $path = (string) parse_url($_SERVER['HTTP_REFERER'] ?? '', PHP_URL_PATH);
-        return preg_match('#^/manage(/[A-Za-z0-9%._+-]+)*$#D', $path) ? $path : '/manage';
+        if (!preg_match('#^/manage(/[A-Za-z0-9%._+-]+)*$#D', $path)) {
+            return '/manage';
+        }
+        // The folder or search they were looking at on the Files tab.
+        parse_str((string) parse_url($_SERVER['HTTP_REFERER'], PHP_URL_QUERY), $query);
+        $query = http_build_query(array_filter(['folder' => input($query, 'folder'), 'search' => input($query, 'search')], 'strlen'));
+        return $path . ($query === '' ? '' : "?$query");
     }
 
     /** A release's status, as colored text. */
@@ -212,13 +218,18 @@ final class Admin
                 'SELECT b.*, COUNT(f.id) AS files, COALESCE(SUM(f.size), 0) AS size FROM buckets b LEFT JOIN bucket_files f ON f.bucket_id = b.id GROUP BY b.id ORDER BY b.name'
             )]);
         }
-        // Where a private file's name leads: the manager's own link to it, good for an hour.
+        // Where a private file's name leads.
         if ($p[0] === 'buckets' && count($p) === 3 && $p[2] === 'open') {
-            redirect(Links::url(Buckets::find($p[1]), Buckets::cleanPath(input($_GET, 'path')), seconds: 3600), 302);
+            redirect(Links::forManager(Buckets::find($p[1]), Buckets::cleanPath(input($_GET, 'path'))), 302);
         }
         if ($p[0] === 'buckets' && count($p) === 2) {
             $bucket = Buckets::find($p[1]);
-            self::page('bucket', ['title' => $bucket['name'], 'section' => 'buckets', 'bucket' => $bucket, 'labels' => Links::labels(), 'files' => Db::all('SELECT * FROM bucket_files WHERE bucket_id = ? ORDER BY path', [$bucket['id']])]);
+            $folder = trim(input($_GET, 'folder'), '/');
+            $search = input($_GET, 'search');
+            self::page('bucket', [
+                'title' => $bucket['name'], 'section' => 'buckets', 'bucket' => $bucket, 'labels' => Links::labels(),
+                'folder' => $folder, 'search' => $search, 'allFolders' => Buckets::folders($bucket), ...Buckets::look($bucket, $folder, $search),
+            ]);
         }
         if ($p === ['tokens']) {
             $new = $_SESSION['new_token'] ?? null;
@@ -464,10 +475,25 @@ final class Admin
                 } catch (HttpError $e) {
                     json_out(['error' => $e->getMessage()], $e->status);
                 }
-            case 'file-delete':
-                Buckets::deleteFile($bucket, input($_POST, 'path'));
-                self::flash('File deleted.');
-                return $page;
+            case 'files':
+                $paths = array_values(array_filter((array) ($_POST['paths'] ?? []), 'is_string'));
+                if (!$paths) {
+                    throw new HttpError(422, 'Pick at least one file.');
+                }
+                $many = count($paths) === 1 ? 'File' : count($paths) . ' files';
+                if (input($_POST, 'do') === 'delete') {
+                    Buckets::deleteFiles($bucket, $paths);
+                    self::flash("$many deleted.");
+                    return self::cameFrom();
+                }
+                $folder = trim(input($_POST, 'to'), '/ ');
+                Buckets::move($bucket, array_combine($paths, array_map(fn (string $path) => ($folder === '' ? '' : "$folder/") . basename($path), $paths)));
+                self::flash("$many moved.");
+                return self::cameFrom();
+            case 'rename':
+                Buckets::move($bucket, [input($_POST, 'path') => input($_POST, 'to')]);
+                self::flash('Saved.');
+                return self::cameFrom();
             case 'delete':
                 self::confirm($bucket['name']);
                 Buckets::delete($bucket);

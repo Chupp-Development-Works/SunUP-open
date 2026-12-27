@@ -43,8 +43,13 @@ final class Api
                 $url = Buckets::put($bucket, $path, $file);
                 json_out(['url' => $bucket['private'] ? Links::url($bucket, $path) : $url, 'sha256' => $file['sha256']], 201);
             }
+            if ($method === 'GET') {
+                json_out(['files' => array_map(fn (array $f) => [
+                    'path' => $f['path'], 'size' => (int) $f['size'], 'sha256' => $f['sha256'], 'mime' => $f['mime'], 'updated_at' => $f['updated_at'], 'url' => Buckets::url($bucket['name'], $f['path']),
+                ], Buckets::look($bucket, '', input($_GET, 'search'))['files'])]);
+            }
             if ($method === 'DELETE') {
-                Buckets::deleteFile($bucket, input($_GET, 'path'));
+                Buckets::deleteFiles($bucket, [input($_GET, 'path')]);
                 json_out(['deleted' => true]);
             }
         }

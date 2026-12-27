@@ -21,6 +21,21 @@ final class Links
         return Buckets::url($bucket['name'], $path) . "?token=$token";
     }
 
+    /** The manager's own link to a private file. It lasts an hour or two, and stays the same meanwhile so pictures can be cached. */
+    public static function forManager(array $bucket, string $path): string
+    {
+        $expires = base_convert((string) ((intdiv(time(), 3600) + 2) * 3600), 10, 36);
+        return Buckets::url($bucket['name'], $path) . '?token=' . self::sign(self::managerKey(), $bucket['name'], $path, $expires) . ".$expires";
+    }
+
+    private static function managerKey(): string
+    {
+        if (Meta::get('manager_link_key') === '') {
+            Meta::set('manager_link_key', bin2hex(random_bytes(32)));
+        }
+        return Meta::get('manager_link_key');
+    }
+
     public static function allows(array $bucket, string $path, string $token): bool
     {
         if (!preg_match('/^([A-Za-z0-9_-]{32})(?:\.([0-9a-z]{1,10}))?$/D', $token, $m)) {
@@ -29,6 +44,9 @@ final class Links
         $expires = $m[2] ?? '';
         if ($expires !== '' && (int) base_convert($expires, 36, 10) <= time()) {
             return false;
+        }
+        if ($expires !== '' && hash_equals(self::sign(self::managerKey(), $bucket['name'], $path, $expires), $m[1])) {
+            return true;
         }
         foreach (Db::all('SELECT id, secret, last_used_at FROM link_keys') as $key) {
             if (hash_equals(self::sign($key['secret'], $bucket['name'], $path, $expires), $m[1])) {
@@ -71,6 +89,10 @@ final class Links
         $label = trim($label);
         if ($label === '' || mb_strlen($label) > 40 || preg_match('/[\x00-\x1f\x7f]/', $label)) {
             throw new HttpError(422, 'Enter a label of up to 40 characters.');
+        }
+        $secret = Db::value('SELECT secret FROM link_keys WHERE label = ?', [$label]);
+        if ($secret !== false) {
+            return $secret;
         }
         Db::run('INSERT INTO link_keys (label, secret, created_at) VALUES (?, ?, ?) ON CONFLICT (label) DO NOTHING', [$label, bin2hex(random_bytes(32)), now()]);
         return Db::value('SELECT secret FROM link_keys WHERE label = ?', [$label]);
