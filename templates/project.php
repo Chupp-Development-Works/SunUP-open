@@ -25,6 +25,7 @@
 <?php endif ?>
 </section>
 </div></div>
+<div class="below">
 <div class="rest">
 <?php if (count($channels) > 1 || $channel !== 'stable'): ?>
 <nav class="channels" aria-label="Release channel">
@@ -86,6 +87,7 @@
   <p><code class="wrap"><?= e($project['public_key']) ?></code></p>
 </section>
 <?php endif ?>
+</div>
 <?php require __DIR__ . '/site-foot.php' ?>
 </div>
 </main>

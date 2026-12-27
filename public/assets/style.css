@@ -22,7 +22,10 @@ code { font: .9em var(--mono); }
 .small { font-size: .9rem; }
 
 /* The top part: logo, name, description and the main button */
-.lead > .in, .rest { width: 100%; max-width: calc(var(--width) + 48px); margin-inline: auto; padding-inline: 24px; }
+/* Never shorter than the screen: what's left over goes above the footer. */
+main:not(.problem) { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.below { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+.lead > .in, .rest, .foot { width: 100%; max-width: calc(var(--width) + 48px); margin-inline: auto; padding-inline: 24px; }
 .site-top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding-block: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 12px; font-weight: 650; text-decoration: none; }
 .brand img { height: 40px; width: auto; max-width: 200px; object-fit: contain; }
@@ -41,7 +44,7 @@ code { font: .9em var(--mono); }
 .button.big { font-size: 1.1rem; padding: 14px 24px; }
 
 /* The rest: files, changes and so on */
-.rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; padding-bottom: 32px; }
+.rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
 .box { min-width: 0; background: var(--card); border-radius: var(--radius); padding: 24px 28px; container-type: inline-size; }
 .box > h2 { margin-bottom: 14px; }
 .channels { display: flex; flex-wrap: wrap; gap: 20px; }
@@ -94,7 +97,7 @@ summary { cursor: pointer; }
 .projects .mono { flex: none; }
 
 /* Footer */
-.foot { color: var(--soft); font-size: .92rem; padding-top: 20px; display: grid; gap: 12px; }
+.foot { color: var(--soft); font-size: .92rem; margin-top: auto; padding-block: 40px 32px; display: grid; gap: 12px; }
 .foot-links { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; }
 .settings { flex: 0 1 auto; }
 .settings summary { list-style: none; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }

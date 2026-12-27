@@ -20,7 +20,7 @@
 .projects .mono { font-size: 1.5rem; }
 @media (min-width: 1000px) {
   .rest:has(.changes) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .rest > .channels, .rest > .foot { grid-column: 1 / -1; }
+  .rest > .channels { grid-column: 1 / -1; }
   .rest > .changes { grid-row: span 2; }
   .rest:has(.channels) > .changes { grid-row: 2 / span 2; }
   .rest > .files, .rest > .key { grid-column: 1; }

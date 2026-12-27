@@ -6,6 +6,7 @@
   <?php if ($look['description'] !== ''): ?><p class="lede"><?= nl2br(e($look['description'])) ?></p><?php endif ?>
 </div></section>
 </div></div>
+<div class="below">
 <div class="rest">
 <?php if ($projects): ?>
 <ul class="projects">
@@ -17,8 +18,9 @@
 <?php endforeach ?>
 </ul>
 <?php else: ?>
-<p class="muted">Nothing has been published here yet.</p>
+<p class="muted nothing">Nothing has been published here yet.</p>
 <?php endif ?>
+</div>
 <?php require __DIR__ . '/site-foot.php' ?>
 </div>
 </main>
