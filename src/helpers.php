@@ -45,6 +45,11 @@ function url_authority(string $url): string
     return strtolower(($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : ''));
 }
 
+function on_files_host(): bool
+{
+    return has_separate_files_host() && strtolower($_SERVER['HTTP_HOST'] ?? '') === url_authority(files_url());
+}
+
 function has_separate_files_host(): bool
 {
     return url_authority(files_url()) !== url_authority(app_url());

@@ -5,7 +5,7 @@
   <p><span class="state warn">Version <?= e($newer) ?> is out</span></p>
   <p>On your server, run this as root. Your settings, releases and files are kept.</p>
   <code class="secret"><?= e(Updates::command()) ?></code>
-  <p><a href="https://github.com/Chupp-Development-Works/SunUP-open/commits/main">See what changed</a></p>
+  <p><a class="out" href="https://github.com/Chupp-Development-Works/SunUP-open/commits/main">See what changed</a></p>
 <?php elseif (Updates::checkedAt() !== ''): ?>
   <p><span class="state good">You're up to date</span></p>
 <?php else: ?>

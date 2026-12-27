@@ -30,4 +30,3 @@ main:has(.nothing) .below { flex: none; }
 .projects { gap: 0; }
 .projects a { padding: 22px 0; border-bottom: 1px solid var(--line); }
 .projects li:first-child a { padding-top: 0; }
-.settings form { background: none; }

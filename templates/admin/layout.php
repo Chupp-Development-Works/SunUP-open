@@ -1,5 +1,6 @@
 <?php
 $bare = empty($admin);
+$mark = Look::logoUrl($look) ?: '/assets/icon.svg';
 $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">';
 ?>
 <!doctype html>
@@ -8,10 +9,8 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title><?= e($title) ?> - SunUP</title>
-<link rel="icon" href="/assets/favicon.png" sizes="32x32">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<title><?= e($title) ?> - <?= e(Look::brand($look)) ?></title>
+<?php require dirname(__DIR__) . '/icons.php' ?>
 <link rel="stylesheet" href="/assets/manage.css?v=<?= SUNUP_VERSION ?>">
 </head>
 <?php if ($bare): ?>
@@ -21,7 +20,7 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
 <?php else: ?>
 <body>
 <aside>
-  <a class="brand" href="/manage"><img src="/assets/icon.svg" alt=""> SunUP</a>
+  <a class="brand" href="/manage"><img src="<?= e($mark) ?>" alt=""> <?= e(Look::brand($look)) ?></a>
   <nav aria-label="Manager">
 <?php foreach (['overview' => ['/manage', 'Overview'], 'projects' => ['/manage/projects', 'Projects'], 'buckets' => ['/manage/buckets', 'Files'], 'look' => ['/manage/look', 'Look'], 'tokens' => ['/manage/tokens', 'API tokens']] as $key => [$href, $label]): ?>
     <a href="<?= $href ?>"<?= $section === $key ? ' aria-current="page"' : '' ?>><?= $label ?></a>
@@ -29,8 +28,8 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
   </nav>
   <div class="side-end">
     <a class="update" href="/manage/update"<?= $newer ? '' : ' hidden' ?>>Update to <span><?= e($newer) ?></span></a>
-    <a class="open" href="/" target="_blank">Open download page</a>
-    <a class="version" href="/manage/update">Version <?= e(SUNUP_VERSION) ?></a>
+    <a class="open out" href="/" target="_blank">Open download page</a>
+    <a class="version" href="/manage/update">SunUP <?= e(SUNUP_VERSION) ?></a>
     <details class="me bell">
       <summary><span class="face"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.5 5-1.5 5h11S12 9.500 12 6a4 4 0 0 0-4-4zM6.500 13.500a1.600 1.600 0 0 0 3 0"/></svg></span><span class="who-am-i">Activity</span></summary>
       <div class="menu">
@@ -38,7 +37,7 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
       </div>
     </details>
     <details class="me">
-      <summary><span class="face"><?php /* Cloudflare's logo is theirs. See the readme. */ ?><?= $cloudflare ? '<img class="cf" src="/assets/cloudflare-cloud.png" alt="">' : '<img src="/assets/icon.svg" alt="">' ?></span><span class="who-am-i"><?= $cloudflare ? e($who) : 'Account' ?></span></summary>
+      <summary><span class="face"><?php /* Cloudflare's logo is theirs. See the readme. */ ?><?= $cloudflare ? '<img class="cf" src="/assets/cloudflare-cloud.png" alt="">' : '<img src="' . e($mark) . '" alt="">' ?></span><span class="who-am-i"><?= $cloudflare ? e($who) : 'Account' ?></span></summary>
       <div class="menu">
 <?php if ($cloudflare): ?>
         <p class="soft">Signed in with Cloudflare</p>

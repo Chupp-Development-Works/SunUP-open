@@ -34,5 +34,4 @@ th, td { padding-block: 5px; }
 .projects a { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .projects a > span:first-child { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; }
 .projects strong { font-size: 1rem; min-width: 11rem; }
-.settings form { background: none; }
 @media (max-width: 560px) { .get { grid-auto-flow: row; } }

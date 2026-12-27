@@ -17,7 +17,7 @@ try {
     if (!mb_check_encoding(implode('/', $parts), 'UTF-8') || str_contains(implode('', $parts), "\0")) {
         throw new HttpError(400, 'Bad request.');
     }
-    $onFilesHost = has_separate_files_host() && strtolower($_SERVER['HTTP_HOST'] ?? '') === url_authority(files_url());
+    $onFilesHost = on_files_host();
     $isFile = in_array($parts[0] ?? '', ['dl', 'cdn'], true);
     if ($onFilesHost && !$parts) {
         // People type this address to see if it works. There's no page here, so show them the real one.

@@ -22,9 +22,8 @@
 .projects { gap: 0; }
 .projects a { padding: 20px 0; border-bottom: 1px solid var(--line); }
 .projects li:first-child a { padding-top: 0; }
-.settings form { background: none; }
 @media (min-width: 900px) {
-  main:not(.problem) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  main:not(.alone) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .lead { position: sticky; top: 0; height: 100dvh; overflow: auto; }
   .lead > .in { max-width: none; min-height: 100%; padding-inline: clamp(28px, 4vw, 64px); display: flex; flex-direction: column; }
   .hero { flex: 1; flex-flow: column; justify-content: end; align-items: start; gap: 36px; padding-bottom: 56px; }

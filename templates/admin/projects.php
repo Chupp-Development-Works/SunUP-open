@@ -16,7 +16,7 @@
       <div><dt>Active installs</dt><dd><?= number_format((int) $p['installs']) ?></dd></div>
     </dl>
     <?= Admin::smallChart($p['days']) ?>
-    <div class="links"><a href="/<?= e($p['slug']) ?>" target="_blank">Open its page</a><a href="<?= e($url) ?>/connect">Connect</a><a href="<?= e($url) ?>/settings">Settings</a><?= $p['listed'] ? '' : '<span class="soft">Not on the front page</span>' ?></div>
+    <div class="links"><a class="out" href="/<?= e($p['slug']) ?>" target="_blank">Open its page</a><a href="<?= e($url) ?>/connect">Connect</a><a href="<?= e($url) ?>/settings">Settings</a><?= $p['listed'] ? '' : '<span class="soft">Not on the front page</span>' ?></div>
   </article>
 <?php endforeach ?>
 </div>

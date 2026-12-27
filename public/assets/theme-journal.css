@@ -25,7 +25,6 @@
 .projects a { padding: 24px 0; border-bottom: 1px solid var(--line); }
 .projects li:first-child a { padding-top: 0; }
 .projects strong { font-size: 1.7rem; font-weight: 500; }
-.settings form { background: none; }
 @media (min-width: 900px) {
   .rest:has(.changes) { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: 72px; }
   .rest > .channels { grid-column: 1 / -1; }

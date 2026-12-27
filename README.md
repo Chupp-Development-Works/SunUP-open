@@ -251,7 +251,7 @@ Open `downloads.example.com/manage` and sign in.
 At the bottom of the sidebar:
 
 - **Open download page** shows what your visitors see.
-- **Version** checks for updates. SunUP also looks by itself every 10 minutes, and a yellow button appears when there's a newer one.
+- **SunUP** and its version number check for updates. SunUP also looks by itself every 10 minutes, and a yellow button appears when there's a newer one.
 - The bell shows the last 50 changes and who made them. That's an email address, a token's name or GitHub.
 - The circle shows who you're signed in as, and lets you sign out. You can also switch between Cloudflare and the password there.
 
@@ -337,9 +337,9 @@ Open the **Look** tab. **Live view** shows your download page as you change thin
 ![The six themes](docs/themes.png)
 
 - Every theme has light and dark colors. Panels is dark unless a visitor asks for light. The rest follow the visitor's computer.
-- The logo can be a PNG, JPEG, WebP or SVG, up to 200 KB. It's also the icon in the browser tab.
+- The logo can be a PNG, JPEG, WebP or SVG, up to 200 KB. It's also the icon in the browser tab. The manager shows your logo and name too.
 - Your color is used for buttons and bands. The text on it turns black or white by itself, so it stays readable.
-- Visitors can pick another theme, or light or dark, under **Settings** at the bottom of the page. It's only for their browser, and you can turn it off.
+- Visitors can pick another theme, or light or dark, with the **Settings** button at the bottom of every page. They see it right away. It's only for their browser, and you can turn it off.
 - **Powered by SunUP** always shows. It's how visitors find the source code, which the [license](#license) asks for.
 
 ### Custom CSS

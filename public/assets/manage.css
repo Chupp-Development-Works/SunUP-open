@@ -28,12 +28,15 @@ body { margin: 0; height: 100dvh; overflow: hidden; display: grid; grid-template
 /* Sidebar */
 aside { background: var(--side); color: #c3cddd; padding: 24px 14px 20px; display: flex; flex-direction: column; gap: 28px; min-height: 0; position: relative; z-index: 5; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px; color: #fff; font-weight: 600; line-height: 1.25; text-decoration: none; }
-.brand img { width: 34px; height: 34px; flex: none; border-radius: 8px; box-shadow: 0 0 0 1px #ffffff26; }
+.brand { overflow-wrap: anywhere; }
+.brand img { width: auto; min-width: 34px; max-width: 84px; height: 34px; flex: none; object-fit: contain; border-radius: 8px; }
 nav { display: flex; flex-direction: column; gap: 3px; }
 nav a { padding: 10px 12px; border-radius: 8px; color: inherit; text-decoration: none; display: flex; justify-content: space-between; gap: 8px; }
 nav a:hover { background: #ffffff0d; color: #fff; }
 nav a[aria-current] { background: #ffffff1a; color: #fff; font-weight: 600; }
 .side-end { margin-top: auto; display: grid; gap: 4px; }
+.out::after { content: ""; display: inline-block; width: .72em; height: .72em; margin-left: .35em; background: currentColor; mask: url(/assets/out.svg) center / contain no-repeat; opacity: .7; }
+.out:hover::after { opacity: 1; }
 .open { color: #fff; padding: 0 12px 10px; text-decoration-color: #ffffff66; }
 .version { color: #fff; opacity: .75; font-size: .92rem; padding: 0 12px 10px; text-decoration: none; }
 .version:hover { opacity: 1; text-decoration: underline; }
@@ -46,7 +49,7 @@ nav a[aria-current] { background: #ffffff1a; color: #fff; font-weight: 600; }
 .me summary:hover, .me[open] summary { background: #ffffff14; }
 .face { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #ffffff1c; }
 .face svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.face img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .face:has(.cf) { background: #fff; }
 .face .cf { width: 25px; height: auto; border-radius: 0; }
 .who-am-i { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -251,7 +254,9 @@ dialog h2 { font-size: 1.25rem; }
 /* Sign-in */
 body.plain { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 1rem; }
 .sign-in { width: min(24rem, 100%); display: grid; gap: 1.5rem; }
-.sign-in img { display: block; width: 200px; height: auto; }
+.sign-in picture img { display: block; width: 200px; height: auto; }
+.mark-row { display: flex; align-items: center; gap: .9rem; font-size: 1.15rem; line-height: 1.3; overflow-wrap: anywhere; }
+.mark-row img { height: 48px; max-width: 140px; object-fit: contain; flex: none; }
 .sign-in form { display: grid; gap: 1rem; }
 .sign-in .bad { font-weight: 500; }
 
@@ -260,7 +265,7 @@ body.plain { display: grid; grid-template-columns: minmax(0, 1fr); place-items: 
   body { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
   aside { display: contents; }
   .brand, .side-end, aside nav { background: var(--side); color: #c3cddd; }
-  .brand { grid-area: 1 / 1; padding: 10px 14px; color: #fff; }
+  .brand { grid-area: 1 / 1; padding: 10px 14px; color: #fff; min-width: 0; max-height: 56px; overflow: hidden; }
   .side-end { grid-area: 1 / 2; margin: 0; padding: 6px 8px; display: flex; align-items: center; z-index: 5; }
   .open, .version { display: none; }
   /* Still read out by screen readers. */

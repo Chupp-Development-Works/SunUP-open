@@ -14,7 +14,7 @@
 <?php else: ?>
     <p class="muted">No release on this channel yet.</p>
 <?php endif ?>
-    <?php if ($project['homepage'] !== ''): ?><p class="small"><a href="<?= e($project['homepage']) ?>">Project website</a></p><?php endif ?>
+    <?php if ($project['homepage'] !== ''): ?><p class="small"><a class="out" href="<?= e($project['homepage']) ?>">Project website</a></p><?php endif ?>
     </div>
   </div>
 <?php if ($latest): ?>

@@ -33,7 +33,7 @@ $parts = [
       <strong id="logo-name" role="status"><?= $logo === '' ? 'Drop your logo here, or click to choose' : 'Drop a new logo here, or click to choose' ?></strong>
       <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Choose a logo">
     </div>
-    <p class="hint">PNG, JPEG, WebP or SVG, up to 200 KB. It's also the icon in the browser tab.</p>
+    <p class="hint">PNG, JPEG, WebP or SVG, up to 200 KB. It's also the icon in the browser tab, and in this manager.</p>
     <?= $logo === '' ? '' : $check('remove_logo', false, 'Remove my logo and use the SunUP icon') ?>
   </fieldset>
   <fieldset class="card pad"><legend>Color</legend>
@@ -41,7 +41,7 @@ $parts = [
     <label>Color <input type="color" name="accent" value="<?= e($v['accent'] ?: '#e5304c') ?>"><span class="hint">A project can have a color of its own, under its Settings.</span></label>
   </fieldset>
   <fieldset class="card pad"><legend>Footer</legend>
-    <label>Text <textarea name="footer" rows="2" maxlength="300"><?= e($v['footer']) ?></textarea></label>
+    <label>Text <textarea name="footer" rows="2" maxlength="300" placeholder="<?= e($v['name']) ?>"><?= e($v['footer']) ?></textarea></label>
     <?= $check('manage_link', $v['manage_link'], 'Show a Manage link') ?>
   </fieldset>
   <details class="card fold wide"<?= $v['css'] !== '' ? ' open' : '' ?>>

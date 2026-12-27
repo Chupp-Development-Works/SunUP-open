@@ -44,6 +44,12 @@ final class Look
         return Meta::get('look') !== '';
     }
 
+    /** What the manager calls itself: the owner's name once there is one. */
+    public static function brand(array $look): string
+    {
+        return $look['name'] === 'Downloads' ? 'SunUP' : $look['name'];
+    }
+
     public static function showDraft(array $values): void
     {
         self::$draft = $values;

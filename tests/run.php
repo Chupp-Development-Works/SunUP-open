@@ -332,7 +332,7 @@ $upload = function (string $path, string $file, array $f) use ($csrf, $cookie, $
 check('page look', http('GET', '/manage/look', null, $cookie)['status'] === 200);
 $look(['use_accent' => '1', 'description' => 'Ours & yours', 'home' => 'https://www.shop.example/x', 'footer' => '<i>Bye</i>', 'manage_link' => '1', 'css' => '.box { color: red }']);
 $home = http('GET', '/');
-check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], 'href="/manage"') && str_contains($home['body'], '/theme-split.css') && str_contains($home['body'], '--accent:#ffcc33;--on-accent:#111111}.box { color: red }</style>'));
+check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], "href=\"$url/manage\"") && str_contains($home['body'], '/theme-split.css') && str_contains($home['body'], '--accent:#ffcc33;--on-accent:#111111}.box { color: red }</style>'));
 check('the credit always shows', str_contains($home['body'], 'Powered by SunUP') && str_contains(http('GET', '/app')['body'], 'Powered by SunUP'));
 check('the button on other websites follows', preg_match('/^#[0-9a-f]{6}$/D', http('GET', '/api/v1/projects/mirror')['json']['project']['accent'] ?? '') === 1 && Look::buttonColor(['accent' => '']) === '#ffcc33' && Look::buttonColor(['accent' => '#123456']) === '#123456');
 foreach (['no such theme' => ['theme' => '../style'], 'no name' => ['name' => ''], 'a script as the website' => ['home' => 'javascript:alert(1)'], 'a color that is not one' => ['use_accent' => '1', 'accent' => 'red;}'], 'CSS that ends the style tag' => ['css' => 'a{}</STYLE><script>'], 'too much CSS' => ['css' => str_repeat('a', 20001)]] as $what => $bad) {
@@ -350,6 +350,8 @@ check('live view names a problem', http('POST', '/manage/look/preview', ['csrf' 
 check('live view has an example', str_contains(http('GET', '/manage/look/preview?page=_example', null, $cookie)['body'], 'Example app'));
 $upload('/manage/look', $png, ['visitor_themes' => '1']);
 $logo = http('GET', '/_logo');
+$inManager = http('GET', '/manage/look', null, $cookie)['body'];
+check('the manager carries the logo', preg_match('#<link rel="icon" href="/_logo\?v=\d+">#', $inManager) === 1 && preg_match('#class="brand" href="/manage"><img src="/_logo\?v=\d+"#', $inManager) === 1 && str_contains(http('GET', '/manage/login')['body'], 'src="/_logo?v='));
 check('logo saved', $logo['headers']['content-type'] === 'image/png' && $logo['body'] === file_get_contents($png) && str_contains(http('GET', '/')['body'], '/_logo?v='));
 file_put_contents("$dir/fake.png", '<html><script>alert(1)</script>');
 $upload('/manage/look', "$dir/fake.png", []);
@@ -363,10 +365,12 @@ check('an SVG logo cannot run scripts', $logo['headers']['content-type'] === 'im
 $look(['remove_logo' => '1']);
 check('logo removed', http('GET', '/_logo')['status'] === 404 && !str_contains(http('GET', '/')['body'], '/_logo'));
 $mine = ['Cookie: sunup_theme=journal; sunup_mode=dark'];
-check('visitors can pick their own', str_contains(http('GET', '/', null, $mine)['body'], '/theme-journal.css') && str_contains(http('GET', '/', null, $mine)['body'], ':root{color-scheme:dark}') && str_contains(http('GET', '/', null, ['Cookie: sunup_theme=../x; sunup_mode=}'])['body'], '/theme-split.css'));
+check('visitors can pick their own', str_contains(http('GET', '/', null, $mine)['body'], '/theme-journal.css') && str_contains(http('GET', '/', null, $mine)['body'], 'data-mode="dark"') && str_contains(http('GET', '/', null, ['Cookie: sunup_theme=../x; sunup_mode=}'])['body'], '/theme-split.css'));
 $r = http('POST', '/_settings', ['theme' => 'journal', 'mode' => 'dark', 'back' => '//evil.example'], [], false);
 check('their choice is a cookie, and never leads off this site', $r['headers']['location'] === "$url/" && str_contains($r['headers']['set-cookie'], 'sunup_mode=dark'), $r['headers']);
 $look(['visitor_themes' => '0']);
+$inManager = http('GET', '/manage', null, $cookie)['body'];
+check('the manager carries the name', str_contains($inManager, 'alt=""> Shop &lt;b&gt;</a>') && str_contains($inManager, ' - Shop &lt;b&gt;</title>'));
 check('unless that is turned off', str_contains(http('GET', '/', null, $mine)['body'], '/theme-split.css') && !str_contains(http('GET', '/')['body'], '/_settings'));
 check('look changes are in the activity', in_array('Changed the look: visitor settings', array_column(Activity::latest(), 'what'), true));
 foreach (array_keys(Look::THEMES) as $theme) {
@@ -389,10 +393,12 @@ if (!$external) {
     putenv('FILES_URL=');
     usleep(700000);
     $files = 'http://127.0.0.1:18082';
+    $look([]);
     $r = http('GET', "$files/");
     check('the files address by itself leads to the download pages', $r['status'] === 302 && $r['headers']['location'] === "$url/", $r['headers']);
     check('it still serves files', http('GET', $files . $file)['status'] === 200 && http('GET', "$files/healthz")['json'] === ['ok' => true]);
     $r = http('GET', "$files/manage");
+    check('its error page has no settings, which could not be saved there', str_contains($r['body'], 'Powered by SunUP') && !str_contains($r['body'], '/_settings') && str_contains(http('GET', '/no-such-page')['body'], '/_settings'));
     check('but no pages, and never the manager', $r['status'] === 404 && str_contains($r['body'], "href=\"$url/\"") && http('GET', "$files/app")['status'] === 404 && http('GET', "$files/api/v1/projects/app")['status'] === 404);
 }
 // Cloudflare Access as the only sign-in

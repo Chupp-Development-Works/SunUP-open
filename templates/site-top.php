@@ -8,7 +8,7 @@ if (!$isFront || $logo !== '' || $look['home'] !== ''): ?>
   <a class="brand" href="/"><?php if ($logo !== ''): ?><img src="<?= e($logo) ?>" alt="<?= $isFront ? e($look['name']) : '' ?>"><?php endif ?><?php if (!$isFront): ?><span><?= e($look['name']) ?></span><?php endif ?></a>
 <?php endif ?>
 <?php if ($look['home'] !== ''): ?>
-  <a class="home-link" href="<?= e($look['home']) ?>"><?= e(preg_replace('/^www\./', '', url_authority($look['home']))) ?></a>
+  <a class="home-link out" href="<?= e($look['home']) ?>"><?= e(preg_replace('/^www\./', '', url_authority($look['home']))) ?></a>
 <?php endif ?>
 </header>
 <?php endif ?>
