@@ -247,6 +247,7 @@ Open `downloads.example.com/admin` and sign in.
 
 At the bottom of the sidebar:
 
+- **Open download page** shows what your visitors see.
 - **Version** checks for updates. When there's a newer one, a yellow button appears above it.
 - The bell shows the last 50 changes and who made them. That's an email address, a token's name or GitHub.
 - The circle shows who you're signed in as, and lets you sign out. You can also switch between Cloudflare and the password there.
@@ -579,4 +580,4 @@ SunUP is open source under the [GNU Affero General Public License, version 3](LI
 
 This is a summary. The license itself is what counts.
 
-The font is Hanken Grotesk, under the [SIL Open Font License](public/assets/sans-license.txt).
+The font is Hanken Grotesk, under the [SIL Open Font License](public/assets/sans-license.txt). The Cloudflare logo in the manager belongs to Cloudflare, Inc. SunUP isn't affiliated with or endorsed by Cloudflare.

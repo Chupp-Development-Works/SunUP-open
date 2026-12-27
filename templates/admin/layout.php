@@ -31,9 +31,10 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
 <?php if ($newer): ?>
     <a class="update" href="/admin/update">Update to <?= e($newer) ?></a>
 <?php endif ?>
+    <a class="open" href="/" target="_blank">Open download page</a>
     <a class="version" href="/admin/update">Version <?= e(SUNUP_VERSION) ?></a>
     <details class="me bell">
-      <summary aria-label="Activity"><span class="face"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.5 5-1.5 5h11S12 9.500 12 6a4 4 0 0 0-4-4zM6.500 13.500a1.600 1.600 0 0 0 3 0"/></svg></span><span>Activity</span></summary>
+      <summary><span class="face"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.5 5-1.5 5h11S12 9.500 12 6a4 4 0 0 0-4-4zM6.500 13.500a1.600 1.600 0 0 0 3 0"/></svg></span><span class="who-am-i">Activity</span></summary>
       <div class="menu">
 <?php if ($activity): ?>
         <ol>
@@ -45,11 +46,11 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
       </div>
     </details>
     <details class="me">
-      <summary aria-label="Your account"><span class="face"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 8a2.750 2.750 0 1 0 0-5.500A2.750 2.750 0 0 0 8 8zM2.750 13.500c.6-2.300 2.700-3.500 5.250-3.500s4.650 1.200 5.250 3.500"/></svg></span><span><?= $cloudflare ? e(strstr($who, '@', true) ?: $who) : 'Admin' ?></span></summary>
+      <summary><span class="face"><?php /* Cloudflare's logo is theirs. See the readme. */ ?><?= $cloudflare ? '<img class="cf" src="/assets/cloudflare-cloud.png" alt="">' : '<img src="/assets/icon.svg" alt="">' ?></span><span class="who-am-i"><?= $cloudflare ? e($who) : 'Account' ?></span></summary>
       <div class="menu">
 <?php if ($cloudflare): ?>
-        <p><?= e($who) ?></p>
         <p class="soft">Signed in with Cloudflare</p>
+        <p><?= e($who) ?></p>
 <?php else: ?>
         <p class="soft">Signed in with the password</p>
 <?php endif ?>
