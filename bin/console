@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/bootstrap.php';
+
+/*
+ * tick   run by the container every minute: GitHub sync when due, plus cleanup
+ * token  create an API token that can change everything: bin/console token "CI"
+ */
+switch ($argv[1] ?? '') {
+    case 'tick':
+        Db::pdo();
+        $lock = fopen(data_dir('/tick.lock'), 'c');
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
+            exit(0); // a long sync is still going
+        }
+        GithubMirror::runDue();
+        Storage::dropStaleUploads();
+        Fleet::prune();
+        break;
+    case 'token':
+        echo Auth::createToken($argv[2] ?? 'console', null) . "\n";
+        break;
+    default:
+        fwrite(STDERR, "Usage: bin/console tick | token <name>\n");
+        exit(1);
+}

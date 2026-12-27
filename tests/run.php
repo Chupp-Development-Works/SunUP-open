@@ -1,0 +1,306 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * End-to-end tests over real HTTP: php tests/run.php
+ * Starts its own server with throwaway data. To test a server behind nginx instead, start it
+ * with an empty DATA_DIR, then set TEST_URL and the same environment here.
+ */
+
+$port = 18080;
+$external = getenv('TEST_URL') ?: null;
+$url = $external ?: "http://127.0.0.1:$port";
+$data = getenv('DATA_DIR') ?: sys_get_temp_dir() . '/sunup-test-' . bin2hex(random_bytes(4));
+foreach (['APP_URL' => $url, 'DATA_DIR' => $data, 'ADMIN_PASSWORD' => 'correct horse battery', 'GITHUB_API' => 'http://127.0.0.1:18081', 'PHP_CLI_SERVER_WORKERS' => '4', 'MAX_UPLOAD_MB' => '64', 'FILES_URL' => ''] as $k => $v) {
+    putenv("$k=$v");
+}
+$root = dirname(__DIR__);
+$procs = [];
+$serve = function (string $addr, array $args) use (&$procs, $root): void {
+    $procs[] = proc_open([PHP_BINARY, '-S', $addr, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ["file", "/dev/null", "a"]], $pipes, $root);
+};
+$serve('127.0.0.1:18081', ['tests/github-mock.php']);
+if (!$external) {
+    $serve("127.0.0.1:$port", ['-t', 'public', 'public/index.php']);
+}
+register_shutdown_function(function () use (&$procs): void {
+    foreach ($procs as $p) {
+        proc_terminate($p);
+    }
+});
+require "$root/src/bootstrap.php";
+usleep(700000);
+
+$passed = 0;
+$failed = 0;
+function check(string $name, bool $ok, mixed $detail = null): void
+{
+    global $passed, $failed;
+    $ok ? $passed++ : $failed++;
+    if (!$ok) {
+        echo "FAIL  $name" . ($detail === null ? '' : '  ' . json_encode($detail)) . "\n";
+    }
+}
+function http(string $method, string $path, mixed $body = null, array $headers = [], bool $json = true): array
+{
+    global $url;
+    $ch = curl_init(str_starts_with($path, 'http') ? $path : $url . $path);
+    $out = [];
+    if (is_array($body) && $json) {
+        $body = json_encode($body);
+    } elseif (is_array($body)) {
+        $body = http_build_query($body);
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_NOBODY => $method === 'HEAD', CURLOPT_PATH_AS_IS => true,
+        CURLOPT_HEADERFUNCTION => function ($c, $h) use (&$out) {
+            if (str_contains($h, ':')) {
+                [$k, $v] = explode(':', $h, 2);
+                $out[strtolower($k)] = trim($v);
+            }
+            return strlen($h);
+        },
+    ] + ($body === null ? [] : [CURLOPT_POSTFIELDS => $body]));
+    $text = (string) curl_exec($ch);
+    return ['status' => curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'headers' => $out, 'body' => $text, 'json' => json_decode($text, true)];
+}
+function cli(array $args, array $env = []): array
+{
+    global $root, $url, $token;
+    $p = proc_open([PHP_BINARY, "$root/cli/sunup.php", ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env + ['SUNUP_URL' => $url, 'SUNUP_TOKEN' => $token] + getenv());
+    $out = stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    return [proc_close($p), $out, $err];
+}
+
+// Versions
+foreach ([['1.0.0', '1.0.0-preview', 1], ['1.10.0', '1.9.9', 1], ['1.0', '1.0.0', 0], ['1.0.0-beta.2', '1.0.0-beta.10', -1], ['1.0.0-alpha', '1.0.0-alpha.1', -1], ['1.0.0-1', '1.0.0-alpha', -1], ['2.0.0+b1', '2.0.0+b2', 0], ['1.0.0-rc.0', '1.0.0-rc.00', 0]] as [$a, $b, $want]) {
+    check("compare $a $b", Version::compare($a, $b) === $want && Version::compare($b, $a) === -$want, Version::compare($a, $b));
+}
+check('tags', Version::fromTag('v1.2.0') === '1.2.0' && Version::fromTag('kiosk-v1.2.0-rc.1') === '1.2.0-rc.1' && Version::fromTag('weekly') === null && Version::normalize('1.0<script>') === null);
+foreach (['App-1.0-win-x64.exe' => ['windows', 'x64'], 'app-darwin-arm64.zip' => ['macos', 'arm64'], 'App.dmg' => ['macos', 'any'], 'app_1.0_amd64.deb' => ['linux', 'x64'], 'notes.zip' => ['any', 'any']] as $file => $want) {
+    check("guess $file", Platform::guess($file) === $want, Platform::guess($file));
+}
+$md = Markdown::render("# Hi <script>\n- **a** `<b>`\n- [x](javascript:alert(1)) [y](https://e.com/?a=1&b=\"2)");
+check('markdown escapes', !str_contains($md, '<script') && !str_contains($md, 'href="javascript') && !str_contains($md, '"2') && str_contains($md, '<li><strong>a</strong> <code>&lt;b&gt;</code></li>'), $md);
+
+// Setup
+$token = Auth::createToken('test', null);
+Db::insert('projects', ['slug' => 'app', 'name' => 'App', 'created_at' => now()]);
+Db::insert('projects', ['slug' => 'other', 'name' => 'Other', 'created_at' => now()]);
+Db::insert('buckets', ['name' => 'web', 'created_at' => now()]);
+$limited = Auth::createToken('limited', (int) Db::value("SELECT id FROM projects WHERE slug = 'other'"));
+$auth = ["Authorization: Bearer $token", 'Content-Type: application/json'];
+$dir = "$data/fixtures";
+mkdir($dir, 0755, true);
+$make = function (string $name, string $content) use ($dir): string {
+    file_put_contents("$dir/$name", $content);
+    return "$dir/$name";
+};
+
+// Auth
+check('write needs a token', http('POST', '/api/v1/projects/app/releases', ['version' => '1.0.0'])['status'] === 401);
+check('bad token', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], ['Authorization: Bearer dl_' . str_repeat('0', 48)])['status'] === 401);
+$lim = ["Authorization: Bearer $limited"];
+check('limited token: other project', http('POST', '/api/v1/projects/app/releases', ['version' => '1.0.0'], $lim)['status'] === 403);
+check('limited token: buckets', http('POST', '/api/v1/buckets/web/files', ['upload_id' => 'x'], $lim)['status'] === 403);
+check('limited token: own project', http('POST', '/api/v1/projects/other/releases', ['version' => '9.0.0'], $lim)['status'] === 201);
+check('publishing without files is refused', http('PATCH', '/api/v1/projects/other/releases/9.0.0', ['status' => 'live'], $lim)['status'] === 409);
+check('admin needs sign-in', http('GET', '/admin')['headers']['location'] === "$url/admin/login");
+
+// Publish with a file larger than one chunk
+$big = random_bytes(17 * 1024 * 1024 + 123);
+$r = cli(['publish', 'app', 'v1.0.0', $make('app-linux-x64.AppImage', $big), $make('app-setup-x64.exe', 'win1'), $make('app-mac.zip', 'mac1'), '--notes=First']);
+check('cli publish', $r[0] === 0 && str_contains($r[1], 'app 1.0.0 is live'), $r);
+$l = http('GET', '/api/v1/projects/app/latest?current=0.9.0&os=linux&arch=x64');
+check('update offered', $l['json']['action'] === 'update' && $l['json']['latest']['asset']['filename'] === 'app-linux-x64.AppImage', $l['json']);
+check('cors', ($l['headers']['access-control-allow-origin'] ?? '') === '*');
+$dl = $l['json']['latest']['asset']['url'];
+$d = http('GET', $dl);
+check('download intact', $d['status'] === 200 && $d['body'] === $big && hash('sha256', $d['body']) === $l['json']['latest']['asset']['sha256'], $d['status']);
+check('download headers', str_contains($d['headers']['content-disposition'] ?? '', 'attachment') && str_contains($d['headers']['content-security-policy'] ?? '', 'sandbox') && ($d['headers']['x-content-type-options'] ?? '') === 'nosniff', $d['headers']);
+if (getenv('ACCEL_REDIRECT') === '1') {
+    $range = http('GET', $dl, null, ['Range: bytes=100-199']);
+    check('range request', $range['status'] === 206 && $range['body'] === substr($big, 100, 100), $range['status']);
+    check('blobs are not public', http('GET', '/_blobs/' . Storage::relativePath(hash('sha256', $big)))['status'] === 404);
+}
+http('HEAD', $dl);
+check('downloads counted once', (int) Db::value("SELECT downloads FROM assets WHERE filename = 'app-linux-x64.AppImage'") === 1);
+check('same version: nothing to do', http('GET', '/api/v1/projects/app/latest?current=1.0.0&os=linux')['json']['action'] === 'none');
+check('newer than server: nothing to do', http('GET', '/api/v1/projects/app/latest?current=5.0.0&os=linux')['json']['action'] === 'none');
+check('stable link', http('GET', '/dl/app/latest/linux-x64')['headers']['location'] === $dl);
+check('bad version', http('GET', '/api/v1/projects/app/latest?current=abc')['status'] === 422);
+check('array params', http('GET', '/api/v1/projects/app/latest?current[]=1&os[]=x')['status'] === 200);
+check('duplicate version', cli(['publish', 'app', '1.0.0', "$dir/app-setup-x64.exe"])[0] === 1);
+
+// Published files can't be swapped
+$up = function (string $content, string $name) use ($auth): string {
+    $id = http('POST', '/api/v1/uploads', ['filename' => $name, 'size' => strlen($content)], $auth)['json']['id'];
+    http('PUT', "/api/v1/uploads/$id?offset=0", $content, [$auth[0], 'Content-Type: application/octet-stream']);
+    return $id;
+};
+check('replace refused', http('POST', '/api/v1/projects/app/releases/1.0.0/assets', ['upload_id' => $up('evil', 'app-setup-x64.exe')], $auth)['status'] === 409);
+check('delete refused', http('DELETE', '/api/v1/projects/app/releases/1.0.0/assets/app-setup-x64.exe', null, $auth)['status'] === 409);
+check('back to draft refused', http('PATCH', '/api/v1/projects/app/releases/1.0.0', ['status' => 'draft'], $auth)['status'] === 409);
+
+// Upload edge cases
+$id = http('POST', '/api/v1/uploads', ['filename' => '../../etc/pass wd?.txt', 'size' => 4], $auth)['json']['id'];
+check('file name cleaned', Db::value('SELECT filename FROM uploads WHERE id = ?', [$id]) === 'pass wd_.txt');
+check('wrong offset', http('PUT', "/api/v1/uploads/$id?offset=2", 'ab', [$auth[0], 'Content-Type: application/octet-stream'])['status'] === 409);
+check('too much data', http('PUT', "/api/v1/uploads/$id?offset=0", 'abcdef', [$auth[0], 'Content-Type: application/octet-stream'])['status'] === 413 && http('GET', "/api/v1/uploads/$id", null, $auth)['json']['received'] === 0);
+check('incomplete', http('POST', '/api/v1/buckets/web/files', ['upload_id' => $id], $auth)['status'] === 409);
+check('over limit', http('POST', '/api/v1/uploads', ['filename' => 'x', 'size' => 65 * 1024 * 1024], $auth)['status'] === 413);
+
+// A release without a file for the client's platform is skipped
+cli(['publish', 'app', '1.0.1', $make('app-setup-x64.exe', 'win2')]);
+check('windows-only hotfix hidden from linux', http('GET', '/api/v1/projects/app/latest?current=1.0.0&os=linux&arch=x64')['json']['action'] === 'none');
+check('windows-only hotfix offered to windows', http('GET', '/api/v1/projects/app/latest?current=1.0.0&os=win32&arch=amd64')['json']['latest']['version'] === '1.0.1');
+
+// Channels
+cli(['publish', 'app', '1.2.0-beta.1', $make('app-linux-x64.AppImage', 'beta'), '--channel=beta']);
+check('beta hidden from stable', http('GET', '/api/v1/projects/app/latest?os=linux')['json']['latest']['version'] === '1.0.0');
+check('beta seen on beta', http('GET', '/api/v1/projects/app/latest?os=linux&channel=beta')['json']['latest']['version'] === '1.2.0-beta.1');
+
+// Rollout
+cli(['publish', 'app', '1.1.0', $make('app-linux-x64.AppImage', 'lin110'), $make('app-setup-x64.exe', 'win110'), $make('app-mac.zip', 'mac110'), '--rollout=30']);
+$get = fn (string $i) => http('GET', "/api/v1/projects/app/latest?current=1.0.0&os=linux&arch=x64&id=$i")['json']['latest']['version'];
+$ids = array_map(fn (int $i) => sprintf('install-%012d', $i), range(1, 200));
+$in = array_values(array_filter($ids, fn ($i) => $get($i) === '1.1.0'));
+check('about 30% of 200 included', count($in) > 38 && count($in) < 82, count($in));
+check('no id: not in rollout', http('GET', '/api/v1/projects/app/latest?os=linux')['json']['latest']['version'] === '1.0.0');
+check('rollout hidden from the public page', !str_contains(http('GET', '/app')['body'], '1.1.0'));
+$yml = http('GET', '/feeds/app/electron/latest-linux.yml')['body'];
+check('electron staging', str_contains($yml, 'stagingPercentage: 30') && str_contains($yml, base64_encode(hash('sha512', 'lin110', true))), $yml);
+cli(['rollout', 'app', '1.1.0', '60']);
+check('raising keeps earlier installs', array_filter($in, fn ($i) => $get($i) !== '1.1.0') === []);
+cli(['rollout', 'app', '1.1.0', '100']);
+check('100% reaches everyone', http('GET', '/api/v1/projects/app/latest?os=linux')['json']['latest']['version'] === '1.1.0');
+
+// Fleet
+http('GET', '/api/v1/projects/app/latest?current=1.1.0&os=linux&id=' . $ids[0]);
+$counts = array_column(Fleet::counts((int) Releases::project('app')['id'], 'version'), 'n', 'label');
+check('fleet counts', $counts == ['1.0.0' => 199, '1.1.0' => 1], $counts);
+check('raw ids not stored', !Db::value('SELECT 1 FROM installs WHERE install_hash LIKE ?', ['install-%']));
+check('bad id', http('GET', '/api/v1/projects/app/latest?current=1.0.0&id=short')['status'] === 422);
+
+// Kill switch
+cli(['pull', 'app', '1.1.0', 'Crashes on startup']);
+$l = http('GET', '/api/v1/projects/app/latest?current=1.1.0&os=linux&arch=x64')['json'];
+check('rollback offered', $l['action'] === 'rollback' && $l['latest']['version'] === '1.0.0' && $l['current'] == ['version' => '1.1.0', 'pulled' => true, 'message' => 'Crashes on startup'], $l);
+check('pulled download is off', http('GET', '/dl/app/1.1.0/app-linux-x64.AppImage')['status'] === 410);
+check('page shows the pull', str_contains(http('GET', '/app')['body'], 'Crashes on startup'));
+cli(['restore', 'app', '1.1.0']);
+check('restored', http('GET', '/dl/app/1.1.0/app-linux-x64.AppImage')['body'] === 'lin110');
+
+// Feeds
+$yml = http('GET', '/feeds/app/electron/latest.yml');
+check('electron windows', $yml['status'] === 200 && str_contains($yml['body'], 'version: "1.1.0"') && str_contains($yml['body'], '/dl/app/1.1.0/app-setup-x64.exe'), $yml['body']);
+check('electron mac', str_contains(http('GET', '/feeds/app/electron/latest-mac.yml')['body'], 'app-mac.zip'));
+check('electron beta', str_contains(http('GET', '/feeds/app/electron/beta-linux.yml')['body'], '1.2.0-beta.1'));
+check('electron arm64 has nothing', http('GET', '/feeds/app/electron/latest-linux-arm64.yml')['status'] === 404);
+check('tauri without its signature: no update', http('GET', '/feeds/app/tauri/linux/x86_64/1.0.0')['status'] === 204);
+
+// Signing
+[$code, $out] = cli(['keygen', "$dir/test.key"]);
+$public = trim(explode("\n", trim($out))[2]);
+check('key file is private', $code === 0 && (fileperms("$dir/test.key") & 0777) === 0600);
+Db::run('UPDATE projects SET public_key = ? WHERE slug = ?', [$public, 'app']);
+file_put_contents("$dir/app-linux-x64.AppImage.sig", 'dGF1cmk=');
+$files = [$make('app-linux-x64.AppImage', 'signed'), $make('App.dmg', 'dmg')];
+$r = cli(['publish', 'app', '1.3.0', ...$files]);
+check('unsigned refused', $r[0] === 1 && str_contains($r[2], 'only accepts signed'), $r);
+cli(['keygen', "$dir/wrong.key"]);
+$r = cli(['publish', 'app', '1.3.1', ...$files], ['SUNUP_KEY' => "$dir/wrong.key"]);
+check('wrong key refused', $r[0] === 1 && str_contains($r[2], 'Signature check failed'), $r);
+$r = cli(['publish', 'app', '1.3.1', ...$files], ['SUNUP_KEY' => "$dir/test.key"]);
+check('failed publish can be run again', $r[0] === 0, $r);
+$r = cli(['publish', 'app', '1.4.0', ...$files, '--sparkle'], ['SUNUP_KEY' => "$dir/test.key"]);
+check('signed publish', $r[0] === 0, $r);
+$l = http('GET', '/api/v1/projects/app/latest?os=linux&arch=x64')['json']['latest'];
+$a = $l['asset'];
+$text = "sunup-v1\napp\n{$l['version']}\n{$a['os']}\n{$a['arch']}\n{$a['filename']}\n{$a['size']}\n{$a['sha256']}\n";
+check('client can verify', sodium_crypto_sign_verify_detached(base64_decode($a['signature']), $text, base64_decode($public)));
+check('signature covers the version', !sodium_crypto_sign_verify_detached(base64_decode($a['signature']), str_replace('1.4.0', '1.5.0', $text), base64_decode($public)));
+$t = http('GET', '/feeds/app/tauri/linux/x86_64/1.0.0');
+check('tauri update', $t['status'] === 200 && $t['json']['signature'] === 'dGF1cmk=' && $t['json']['version'] === '1.4.0', $t['json']);
+check('tauri up to date', http('GET', '/feeds/app/tauri/linux/x86_64/1.4.0')['status'] === 204);
+$xml = simplexml_load_string(http('GET', '/feeds/app/appcast.xml')['body']);
+$enc = $xml->channel->item[0]->enclosure;
+$sig = (string) $enc->attributes('sparkle', true)['edSignature'];
+check('sparkle signature is over the file', sodium_crypto_sign_verify_detached(base64_decode($sig), 'dmg', base64_decode($public)) && str_ends_with((string) $enc['url'], '/App.dmg'));
+
+// Buckets
+$svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+$r = cli(['upload', 'web', $make('logo.svg', $svg), '--folder=img/v1']);
+check('bucket upload', trim($r[1]) === "$url/cdn/web/img/v1/logo.svg", $r);
+$c = http('GET', '/cdn/web/img/v1/logo.svg');
+check('bucket file', $c['body'] === $svg && $c['headers']['content-type'] === 'image/svg+xml' && $c['headers']['cache-control'] === 'public, max-age=3600' && str_contains($c['headers']['content-security-policy'], 'sandbox') && $c['headers']['access-control-allow-origin'] === '*', $c['headers']);
+check('traversal in path refused', http('POST', '/api/v1/buckets/web/files', ['upload_id' => $up('x', 'x'), 'path' => 'a/../../b'], $auth)['status'] === 422);
+check('traversal in url', in_array(http('GET', '/cdn/web/..%2f..%2fsunup.sqlite')['status'], [400, 404], true));
+$old = Storage::blobPath(hash('sha256', $svg));
+cli(['upload', 'web', $make('copy.svg', $svg)]);
+http('DELETE', '/api/v1/buckets/web/files?path=copy.svg', null, $auth);
+check('shared content survives a delete', is_file($old));
+cli(['upload', 'web', $make('logo.svg', '<svg/>'), '--folder=img/v1']);
+clearstatcache();
+check('replaced content is served and the old blob is gone', http('GET', '/cdn/web/img/v1/logo.svg')['body'] === '<svg/>' && !is_file($old));
+
+// GitHub mirror
+Db::insert('projects', ['slug' => 'mirror', 'name' => 'Mirror', 'github_repo' => 'me/app', 'created_at' => now()]);
+ob_start();
+GithubMirror::runDue();
+ob_end_clean();
+$m = Releases::project('mirror');
+$rows = array_column(Db::all('SELECT version, status, channel FROM releases WHERE project_id = ?', [$m['id']]), null, 'version');
+check('mirror imports', ($rows['1.0.0']['status'] ?? '') === 'live' && ($rows['2.0.0-beta.1']['channel'] ?? '') === 'beta' && !isset($rows['3.0.0']), [$rows, $m['last_sync_result']]);
+check('damaged download stays unpublished', ($rows['2.1.0']['status'] ?? '') === 'draft' && str_contains($m['last_sync_result'], 'damaged'), $m['last_sync_result']);
+$p = http('GET', '/api/v1/projects/mirror')['json'];
+check('mirror skips updater metadata', array_column($p['releases'][0]['assets'], 'filename') === ['app-linux-x64.AppImage', 'app-setup-x64.exe'], $p);
+check('mirror keeps tauri signature', http('GET', '/feeds/mirror/tauri/linux/x86_64/0.1.0')['status'] === 200);
+check('mirror is quiet until due', (function () { ob_start(); GithubMirror::runDue(); return ob_get_clean() === ''; })());
+$kp = trim(explode("\n", trim(cli(['keygen', "$dir/m.key"])[1]))[2]);
+Db::run("UPDATE projects SET public_key = ? WHERE slug = 'mirror'", [$kp]);
+$r = cli(['sign', 'mirror', '1.0.0', $make('app-setup-x64.exe', 'not the same')], ['SUNUP_KEY' => "$dir/m.key"]);
+check('sign refuses a different file', $r[0] === 1 && str_contains($r[2], 'differs'), $r);
+$r = cli(['sign', 'mirror', '1.0.0', $make('app-setup-x64.exe', 'windows build')], ['SUNUP_KEY' => "$dir/m.key"]);
+check('sign a mirrored file', $r[0] === 0, $r);
+
+// Admin over HTTP
+check('wrong password', http('POST', '/admin/login', ['password' => 'nope'], [], false)['status'] === 403);
+check('cross-site sign-in refused', http('POST', '/admin/login', ['password' => 'correct horse battery'], ['Sec-Fetch-Site: cross-site'], false)['status'] === 403);
+$login = http('POST', '/admin/login', ['password' => 'correct horse battery'], [], false);
+$cookie = ['Cookie: ' . explode(';', $login['headers']['set-cookie'] ?? '')[0]];
+check('sign in', $login['status'] === 303 && preg_match('/HttpOnly/i', $login['headers']['set-cookie']) === 1, $login['headers']);
+foreach (['/admin', '/admin/projects/app', '/admin/projects/app/releases/1.4.0', '/admin/projects/other/releases/9.0.0', '/admin/projects/mirror', '/admin/buckets', '/admin/buckets/web', '/admin/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
+    $r = http('GET', $page, null, $cookie);
+    check("page $page", $r['status'] === 200, $r['status']);
+}
+preg_match('/data-csrf="([a-f0-9]+)"/', http('GET', '/admin', null, $cookie)['body'], $m);
+$csrf = $m[1] ?? '';
+check('csrf required on forms', http('POST', '/admin/projects/new', ['slug' => 'x', 'name' => 'x'], $cookie, false)['status'] === 403);
+check('csrf required on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], $cookie)['status'] === 403);
+check('csrf accepted on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 201);
+$form = fn (string $path, array $f) => http('POST', $path, $f + ['csrf' => $csrf], $cookie, false)['headers']['location'] ?? '';
+check('add project', $form('/admin/projects/new', ['slug' => 'made', 'name' => '<b>Made</b>']) === "$url/admin/projects/made");
+check('names are escaped', str_contains(http('GET', '/made')['body'], '&lt;b&gt;Made') && !str_contains(http('GET', '/made')['body'], '<b>Made'));
+check('reserved address', $form('/admin/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/admin");
+$form('/admin/projects/made', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
+check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '#2f6f5e');
+$form('/admin/projects/made', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
+check('settings saved', Releases::project('made')['github_repo'] === 'a/b');
+check('delete needs the name', $form('/admin/projects/made/delete', ['confirm' => 'no']) === "$url/admin/projects/made" && Releases::project('made')['slug'] === 'made');
+$form('/admin/projects/made/delete', ['confirm' => 'made']);
+check('project deleted', !Db::value("SELECT 1 FROM projects WHERE slug = 'made'"));
+$form('/admin/projects/app/releases/1.0.0/delete', ['confirm' => '1.0.0']);
+clearstatcache();
+check('release deleted with its blob', http('GET', $dl)['status'] === 404 && !is_file(Storage::blobPath(hash('sha256', $big))));
+for ($i = 0; $i < 10; $i++) {
+    $r = http('POST', '/admin/login', ['password' => 'nope'], [], false);
+}
+check('sign-in is rate limited', $r['status'] === 429, $r['status']);
+
+echo "$passed passed, $failed failed\n";
+if (!getenv('DATA_DIR') || !$external) {
+    exec('rm -rf ' . escapeshellarg($data));
+}
+exit($failed ? 1 : 0);

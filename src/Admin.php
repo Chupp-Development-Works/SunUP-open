@@ -1,0 +1,280 @@
+<?php
+declare(strict_types=1);
+
+final class Admin
+{
+    /** @param string[] $p path segments after /admin/ */
+    public static function handle(string $method, array $p): never
+    {
+        header('Cache-Control: no-store');
+        if ($p === ['login']) {
+            if ($method === 'POST') {
+                // Login has no CSRF token yet; SameSite=Strict and this header check cover it.
+                if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) {
+                    throw new HttpError(403, 'Sign in from this site.');
+                }
+                try {
+                    Auth::login(input($_POST, 'password'));
+                } catch (HttpError $e) {
+                    Site::render('admin/login', ['title' => 'Sign in', 'error' => $e->getMessage()], $e->status);
+                }
+                redirect(app_url('/admin'));
+            }
+            Site::render('admin/login', ['title' => 'Sign in', 'error' => '']);
+        }
+        if (!Auth::isAdmin()) {
+            redirect(app_url('/admin/login'));
+        }
+        if ($method === 'POST') {
+            Auth::checkCsrf(input($_POST, 'csrf'));
+            $back = '/admin';
+            try {
+                $back = self::post($p);
+            } catch (HttpError $e) {
+                self::flash($e->getMessage(), 'error');
+                $back = '/admin/' . implode('/', array_map('rawurlencode', $p[0] === 'projects' && count($p) > 2 ? array_slice($p, 0, 3) : $p));
+                if (in_array(end($p), ['new', 'delete', 'logout', 'sync'], true) || count($p) > 3) {
+                    $back = match (true) {
+                        $p[0] === 'projects' && ($p[2] ?? '') === 'releases' && ($p[3] ?? 'new') !== 'new' => "/admin/projects/$p[1]/releases/$p[3]",
+                        $p[0] === 'projects' && isset($p[1]) && $p[1] !== 'new' => "/admin/projects/$p[1]",
+                        $p[0] === 'buckets' && isset($p[1]) && $p[1] !== 'new' => "/admin/buckets/$p[1]",
+                        $p[0] === 'tokens' => '/admin/tokens',
+                        $p[0] === 'buckets' => '/admin/buckets',
+                        default => '/admin',
+                    };
+                }
+            }
+            redirect(app_url($back));
+        }
+        self::get($p);
+    }
+
+    private static function flash(string $message, string $kind = 'ok'): void
+    {
+        $_SESSION['flash'] = [$kind, $message];
+    }
+
+    private static function page(string $template, array $vars): never
+    {
+        $flash = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
+        Site::render("admin/$template", $vars + ['admin' => true, 'flash' => $flash]);
+    }
+
+    private static function get(array $p): never
+    {
+        if (!$p) {
+            $projects = Db::all(
+                "SELECT p.*, (SELECT COALESCE(SUM(a.downloads), 0) FROM assets a JOIN releases r ON r.id = a.release_id WHERE r.project_id = p.id) AS downloads,
+                    (SELECT COUNT(*) FROM installs i WHERE i.project_id = p.id AND i.last_seen >= ?) AS installs
+                 FROM projects p ORDER BY p.name COLLATE NOCASE",
+                [gmdate('Y-m-d\TH:i:s\Z', time() - Fleet::ACTIVE_DAYS * 86400)]
+            );
+            foreach ($projects as &$project) {
+                $project['latest'] = Releases::pick($project, 'nightly')[0] ?? null;
+            }
+            self::page('dashboard', ['title' => 'Projects', 'projects' => $projects]);
+        }
+        if ($p[0] === 'projects' && count($p) === 2) {
+            $project = Releases::project($p[1]);
+            $releases = Releases::withAssets(Releases::sort(Db::all('SELECT * FROM releases WHERE project_id = ?', [$project['id']])));
+            self::page('project', [
+                'title' => $project['name'], 'project' => $project, 'releases' => $releases,
+                'byVersion' => Fleet::counts((int) $project['id'], 'version'), 'byOs' => Fleet::counts((int) $project['id'], 'os'),
+            ]);
+        }
+        if ($p[0] === 'projects' && count($p) === 4 && $p[2] === 'releases') {
+            $project = Releases::project($p[1]);
+            self::page('release', ['title' => "{$project['name']} $p[3]", 'project' => $project, 'release' => Releases::find((int) $project['id'], $p[3])]);
+        }
+        if ($p === ['buckets']) {
+            self::page('buckets', ['title' => 'Files', 'buckets' => Db::all(
+                'SELECT b.*, COUNT(f.id) AS files, COALESCE(SUM(f.size), 0) AS size FROM buckets b LEFT JOIN bucket_files f ON f.bucket_id = b.id GROUP BY b.id ORDER BY b.name'
+            )]);
+        }
+        if ($p[0] === 'buckets' && count($p) === 2) {
+            $bucket = Buckets::find($p[1]);
+            self::page('bucket', ['title' => $bucket['name'], 'bucket' => $bucket, 'files' => Db::all('SELECT * FROM bucket_files WHERE bucket_id = ? ORDER BY path', [$bucket['id']])]);
+        }
+        if ($p === ['tokens']) {
+            $new = $_SESSION['new_token'] ?? null;
+            unset($_SESSION['new_token']);
+            self::page('tokens', [
+                'title' => 'API tokens', 'newToken' => $new,
+                'tokens' => Db::all('SELECT t.*, p.name AS project FROM tokens t LEFT JOIN projects p ON p.id = t.project_id ORDER BY t.created_at DESC'),
+                'projects' => Db::all('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE'),
+            ]);
+        }
+        throw new HttpError(404, 'No such admin page.');
+    }
+
+    /** Handles a form and returns the path to go to next. */
+    private static function post(array $p): string
+    {
+        switch ($p[0] ?? '') {
+            case 'logout':
+                Auth::logout();
+                return '/admin/login';
+            case 'projects':
+                return ($p[1] ?? '') === 'new' ? self::createProject() : self::postProject(Releases::project($p[1] ?? ''), array_slice($p, 2));
+            case 'buckets':
+                return self::postBucket(array_slice($p, 1));
+            case 'tokens':
+                if (($p[1] ?? '') === 'new') {
+                    $projectId = (int) input($_POST, 'project_id');
+                    $name = input($_POST, 'name');
+                    if ($name === '') {
+                        throw new HttpError(422, 'Give the token a name.');
+                    }
+                    if ($projectId && !Db::one('SELECT 1 FROM projects WHERE id = ?', [$projectId])) {
+                        throw new HttpError(422, 'No such project.');
+                    }
+                    $_SESSION['new_token'] = Auth::createToken(mb_substr($name, 0, 80), $projectId ?: null);
+                } elseif (($p[1] ?? '') === 'delete') {
+                    Db::run('DELETE FROM tokens WHERE id = ?', [(int) input($_POST, 'id')]);
+                    self::flash('Token revoked.');
+                }
+                return '/admin/tokens';
+        }
+        throw new HttpError(404, 'Unknown action.');
+    }
+
+    private static function createProject(): string
+    {
+        $slug = strtolower(input($_POST, 'slug'));
+        if (!valid_slug($slug) || in_array($slug, ['admin', 'api', 'dl', 'cdn', 'feeds', 'assets', 'healthz'], true)) {
+            throw new HttpError(422, 'The address can use a-z, 0-9 and dashes, and can\'t be a reserved word.');
+        }
+        if (Db::one('SELECT 1 FROM projects WHERE slug = ?', [$slug])) {
+            throw new HttpError(409, 'That address is taken.');
+        }
+        Db::insert('projects', ['slug' => $slug, 'name' => mb_substr(input($_POST, 'name') ?: $slug, 0, 80), 'created_at' => now()]);
+        return "/admin/projects/$slug";
+    }
+
+    private static function postProject(array $project, array $p): string
+    {
+        $home = "/admin/projects/{$project['slug']}";
+        if (!$p) {
+            self::saveProject($project);
+            self::flash('Settings saved.');
+            return $home;
+        }
+        if ($p === ['sync']) {
+            Db::run('UPDATE projects SET sync_requested = 1 WHERE id = ?', [$project['id']]);
+            self::flash('Sync queued. It starts within a minute.');
+            return $home;
+        }
+        if ($p === ['delete']) {
+            self::confirm($project['slug']);
+            Releases::deleteProject($project);
+            self::flash("{$project['name']} was deleted.");
+            return '/admin';
+        }
+        if ($p === ['releases', 'new']) {
+            $r = Releases::create($project, Releases::version(input($_POST, 'version')), Releases::channel(input($_POST, 'channel', 'stable')), '');
+            return "$home/releases/{$r['version']}";
+        }
+        if ($p[0] === 'releases' && isset($p[1])) {
+            $release = Releases::find((int) $project['id'], $p[1]);
+            $page = "$home/releases/{$release['version']}";
+            switch ($p[2] ?? '') {
+                case '':
+                    $changes = ['notes' => (string) ($_POST['notes'] ?? '')];
+                    foreach (['channel', 'rollout'] as $key) {
+                        $changes[$key] = input($_POST, $key);
+                    }
+                    if (input($_POST, 'publish') === '1') {
+                        $changes['status'] = 'live';
+                    }
+                    Releases::update($release, $changes);
+                    self::flash(isset($changes['status']) ? 'Published.' : 'Release saved.');
+                    return $page;
+                case 'pull':
+                    Releases::update($release, ['status' => 'yanked', 'yank_message' => input($_POST, 'message')]);
+                    self::flash('Pulled. Clients on this version are told to move, and its downloads are off.');
+                    return $page;
+                case 'restore':
+                    Releases::update($release, ['status' => 'live']);
+                    self::flash('Restored.');
+                    return $page;
+                case 'asset-delete':
+                    Releases::deleteAsset($release, input($_POST, 'filename'));
+                    self::flash('File removed.');
+                    return $page;
+                case 'delete':
+                    self::confirm($release['version']);
+                    Releases::delete($release);
+                    self::flash("{$release['version']} was deleted.");
+                    return $home;
+            }
+        }
+        throw new HttpError(404, 'Unknown action.');
+    }
+
+    private static function confirm(string $expected): void
+    {
+        if (input($_POST, 'confirm') !== $expected) {
+            throw new HttpError(422, "Nothing was deleted. Type \"$expected\" to confirm.");
+        }
+    }
+
+    private static function saveProject(array $project): void
+    {
+        $row = [
+            'name' => mb_substr(input($_POST, 'name') ?: $project['slug'], 0, 80),
+            'tagline' => mb_substr(input($_POST, 'tagline'), 0, 200),
+            'homepage' => input($_POST, 'homepage'),
+            'accent' => strtolower(input($_POST, 'accent')),
+            'public_key' => input($_POST, 'public_key'),
+            'github_repo' => preg_replace('#^https://github\.com/|(\.git)?/?$#', '', input($_POST, 'github_repo')),
+            'listed' => input($_POST, 'listed') === '1' ? 1 : 0,
+        ];
+        if ($row['homepage'] !== '' && (!preg_match('#^https?://#i', $row['homepage']) || !filter_var($row['homepage'], FILTER_VALIDATE_URL))) {
+            throw new HttpError(422, 'The website must start with http:// or https://.');
+        }
+        if (!preg_match('/^#[0-9a-f]{6}$/D', $row['accent'])) {
+            throw new HttpError(422, 'The color must look like #2f6f5e.');
+        }
+        if ($row['public_key'] !== '' && strlen((string) base64_decode($row['public_key'], true)) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+            throw new HttpError(422, 'That is not a SunUP public key. Create one with: php cli/sunup.php keygen');
+        }
+        if ($row['github_repo'] !== '' && !preg_match('#^[A-Za-z0-9-]+/(?!\.\.?$)[A-Za-z0-9._-]+$#D', $row['github_repo'])) {
+            throw new HttpError(422, 'The GitHub repository must look like owner/name.');
+        }
+        Db::run('UPDATE projects SET ' . implode(' = ?, ', array_keys($row)) . ' = ? WHERE id = ?', [...array_values($row), $project['id']]);
+    }
+
+    private static function postBucket(array $p): string
+    {
+        if ($p === ['new']) {
+            $name = strtolower(input($_POST, 'name'));
+            if (!valid_slug($name)) {
+                throw new HttpError(422, 'Bucket names can use a-z, 0-9 and dashes.');
+            }
+            if (Db::one('SELECT 1 FROM buckets WHERE name = ?', [$name])) {
+                throw new HttpError(409, 'That bucket already exists.');
+            }
+            Db::insert('buckets', ['name' => $name, 'created_at' => now()]);
+            return "/admin/buckets/$name";
+        }
+        $bucket = Buckets::find($p[0] ?? '');
+        $page = "/admin/buckets/{$bucket['name']}";
+        switch ($p[1] ?? '') {
+            case '':
+                Db::run('UPDATE buckets SET max_age = ? WHERE id = ?', [max(0, min(31536000, (int) input($_POST, 'max_age'))), $bucket['id']]);
+                self::flash('Cache time saved.');
+                return $page;
+            case 'file-delete':
+                Buckets::deleteFile($bucket, input($_POST, 'path'));
+                self::flash('File deleted.');
+                return $page;
+            case 'delete':
+                self::confirm($bucket['name']);
+                Buckets::delete($bucket);
+                self::flash("{$bucket['name']} was deleted.");
+                return '/admin/buckets';
+        }
+        throw new HttpError(404, 'Unknown action.');
+    }
+}
