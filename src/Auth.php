@@ -34,9 +34,16 @@ final class Auth
     /** Tied to how people sign in, so changing the password or switching to Cloudflare signs everyone out. */
     private static function fingerprint(): string
     {
-        return hash('sha256', CloudflareAccess::isOn()
-            ? 'sunup-access|' . CloudflareAccess::fingerprint()
-            : 'sunup-session|' . env('ADMIN_PASSWORD'));
+        $ways = self::ways();
+        return hash('sha256', ($ways['cloudflare'] ? 'sunup-access|' . CloudflareAccess::fingerprint() : '')
+            . ($ways['password'] ? 'sunup-session|' . env('ADMIN_PASSWORD') : ''));
+    }
+
+    /** @return array{cloudflare: bool, password: bool} how people may sign in. At least one is on. */
+    public static function ways(): array
+    {
+        $cloudflare = CloudflareAccess::isOn();
+        return ['cloudflare' => $cloudflare, 'password' => !$cloudflare || Meta::get('password_too') === '1'];
     }
 
     /**
@@ -68,6 +75,18 @@ final class Auth
 
     public static function login(string $password): void
     {
+        self::checkPassword($password);
+        self::newSession('Manager');
+    }
+
+    /** Keeps the person who changed how people sign in, while everyone else is signed out. */
+    public static function stay(?array $visitor): void
+    {
+        $visitor ? self::continueAs($visitor) : self::newSession('Manager');
+    }
+
+    public static function checkPassword(string $password): void
+    {
         $expected = env('ADMIN_PASSWORD');
         if (strlen($expected) < 12) {
             throw new HttpError(503, 'Admin sign-in is off. Set ADMIN_PASSWORD to at least 12 characters.');
@@ -81,7 +100,6 @@ final class Auth
             Db::insert('login_failures', ['ip' => $ip, 'at' => time()]);
             throw new HttpError(403, 'Wrong password.');
         }
-        self::newSession('Manager');
     }
 
     public static function logout(): void

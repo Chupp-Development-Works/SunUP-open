@@ -2,12 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Lets Cloudflare Access be the only sign-in for the manager.
+ * Lets people sign in to the manager through Cloudflare Access, alone or next to the password.
  *
  * Access adds a signed token to every request it lets through. SunUP checks the signature, and
  * that the token was made for this very application: anyone can make a Cloudflare team, so a
  * valid signature alone proves nothing. Which application that is gets saved when the owner
- * switches this on, while signed in with the password.
+ * switches this on, while signed in another way.
  */
 final class CloudflareAccess
 {
@@ -32,20 +32,53 @@ final class CloudflareAccess
      */
     public static function visitor(): ?array
     {
+        return self::from(self::trusted());
+    }
+
+    /** The team and application that may sign people in, or null while this is off. */
+    public static function trusted(): ?array
+    {
+        return self::isOn() ? ['iss' => Meta::get('access_iss'), 'aud' => Meta::get('access_aud')] : null;
+    }
+
+    /** "my-team" from https://my-team.cloudflareaccess.com */
+    public static function team(string $iss): string
+    {
+        return preg_replace('#^https://|\.cloudflareaccess\.com$#', '', $iss);
+    }
+
+    /** What someone typed as their team and application, in the form that tokens have it. */
+    public static function read(string $team, string $aud): array
+    {
+        $team = self::team(rtrim(strtolower($team), '/'));
+        if (!preg_match('/^[a-z0-9-]+$/D', $team)) {
+            throw new HttpError(422, 'Enter your Cloudflare team name, such as my-team.');
+        }
+        if (!preg_match('/^[A-Za-z0-9_-]+$/D', $aud)) {
+            throw new HttpError(422, "Enter the application's AUD tag. It's on the application's page in Cloudflare.");
+        }
+        return ['iss' => "https://$team.cloudflareaccess.com", 'aud' => $aud];
+    }
+
+    /** Who this visit is from, going by one team and application, or by any while $trust is null. */
+    public static function from(?array $trust): ?array
+    {
         // Cloudflare recommends the header. The cookie is the same token, for proxies that drop headers.
         foreach ([$_SERVER['HTTP_CF_ACCESS_JWT_ASSERTION'] ?? '', $_COOKIE['CF_Authorization'] ?? ''] as $token) {
-            if (is_string($token) && $token !== '' && ($visitor = self::verify($token))) {
+            if (is_string($token) && $token !== '' && ($visitor = self::verify($token, $trust))) {
                 return $visitor;
             }
         }
         return null;
     }
 
-    public static function turnOn(array $visitor): void
+    /** @param array{iss: string, aud: string} $trust */
+    public static function turnOn(array $trust, bool $keepPassword = false): void
     {
-        Db::tx(function () use ($visitor): void {
-            Meta::set('access_iss', $visitor['iss']);
-            Meta::set('access_aud', $visitor['aud']);
+        Db::tx(function () use ($trust, $keepPassword): void {
+            Meta::set('access_iss', $trust['iss']);
+            Meta::set('access_aud', $trust['aud']);
+            $keepPassword ? Meta::set('password_too', '1') : Meta::delete('password_too');
         });
     }
 
@@ -53,9 +86,10 @@ final class CloudflareAccess
     {
         Meta::delete('access_aud');
         Meta::delete('access_iss');
+        Meta::delete('password_too');
     }
 
-    private static function verify(string $token): ?array
+    private static function verify(string $token, ?array $trust): ?array
     {
         $parts = explode('.', $token);
         if (strlen($token) > 8192 || count($parts) !== 3) {
@@ -78,9 +112,9 @@ final class CloudflareAccess
             return null;
         }
         $aud = $auds[0];
-        if (self::isOn()) {
-            $aud = Meta::get('access_aud');
-            if ($iss !== Meta::get('access_iss') || !in_array($aud, $auds, true)) {
+        if ($trust) {
+            $aud = $trust['aud'];
+            if ($iss !== $trust['iss'] || !in_array($aud, $auds, true)) {
                 return null;
             }
         }

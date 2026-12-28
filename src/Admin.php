@@ -8,14 +8,14 @@ final class Admin
     {
         header('Cache-Control: no-store');
         $visitor = CloudflareAccess::visitor();
-        if (CloudflareAccess::isOn()) {
-            if (!$visitor) {
-                Site::render('admin/blocked', ['title' => 'Sign in through Cloudflare'], 403);
-            }
+        $ways = Auth::ways();
+        if ($ways['cloudflare'] && $visitor) {
             Auth::continueAs($visitor);
             if ($p === ['login']) {
                 redirect(app_url('/manage'));
             }
+        } elseif (!$ways['password']) {
+            Site::render('admin/blocked', ['title' => 'Sign in through Cloudflare'], 403);
         } elseif ($p === ['login']) {
             self::login($method, $visitor);
         } elseif (!Auth::isAdmin()) {
@@ -137,9 +137,11 @@ final class Admin
         foreach ($vars['syncProblems'] ?? [] as $p) {
             $toasts[] = ['error', 'GitHub sync for <a href="/manage/projects/' . e($p['slug']) . '/settings">' . e($p['name']) . '</a>: ' . e($p['last_sync_result'])];
         }
+        $visitor = CloudflareAccess::visitor();
         Site::render("admin/$template", $vars + [
             'admin' => true, 'toasts' => $toasts, 'csrf' => '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">',
-            'cloudflare' => CloudflareAccess::isOn(), 'who' => $_SESSION['who'] ?? 'Manager', 'visitor' => CloudflareAccess::visitor(),
+            'cloudflare' => CloudflareAccess::isOn() && $visitor, 'who' => $_SESSION['who'] ?? 'Manager', 'visitor' => $visitor,
+            'counts' => ['projects' => (int) Db::value('SELECT COUNT(*) FROM projects'), 'buckets' => (int) Db::value('SELECT COUNT(*) FROM buckets')],
             'section' => '', 'activity' => Activity::latest(), 'newer' => Updates::newer(),
         ]);
     }
@@ -249,23 +251,16 @@ final class Admin
     {
         switch ($p[0] ?? '') {
             case 'logout':
+                $visitor = CloudflareAccess::isOn() ? CloudflareAccess::visitor() : null;
                 Auth::logout();
-                if (CloudflareAccess::isOn()) {
+                if ($visitor) {
                     // A page of its own, because the browser won't let a form redirect on to Cloudflare's site.
                     header('Refresh: 0; url=/cdn-cgi/access/logout');
                     Site::render('admin/signed-out', ['title' => 'Signing out']);
                 }
                 return '/manage/login';
             case 'sign-in':
-                if (input($_POST, 'with') === 'cloudflare') {
-                    self::trustCloudflare(CloudflareAccess::visitor() ?? throw new HttpError(409, 'This visit did not come through Cloudflare Access, so nothing was changed.'));
-                } elseif (strlen(env('ADMIN_PASSWORD')) < 12) {
-                    throw new HttpError(409, 'Set ADMIN_PASSWORD to at least 12 characters first, so you can get back in.');
-                } else {
-                    CloudflareAccess::turnOff();
-                    Activity::add('Went back to signing in with the password');
-                }
-                return '/manage';
+                return self::postSignIn();
             case 'projects':
                 return ($p[1] ?? '') === 'new' ? self::createProject() : self::postProject(Releases::project($p[1] ?? ''), array_slice($p, 2));
             case 'links':
@@ -299,6 +294,33 @@ final class Admin
                 return '/manage/tokens';
         }
         throw new HttpError(404, 'Unknown action.');
+    }
+
+    private static function postSignIn(): string
+    {
+        $before = Auth::ways();
+        $cloudflare = input($_POST, 'cloudflare') === '1';
+        $password = input($_POST, 'password') === '1';
+        if (!$cloudflare && !$password) {
+            throw new HttpError(422, 'Keep at least one way to sign in.');
+        }
+        $trust = $cloudflare ? CloudflareAccess::read(input($_POST, 'team'), input($_POST, 'aud')) : null;
+        $visitor = $trust ? CloudflareAccess::from($trust) : null;
+        // Two mistakes would lock the owner out: trusting an application that isn't in front of
+        // this page, and going back to a password they no longer have.
+        if ($cloudflare && !$password && !$visitor) {
+            throw new HttpError(409, "This visit didn't come through that Cloudflare application, so you'd be locked out. Check the team and AUD tag, or keep the password on.");
+        }
+        if ($password && !$before['password']) {
+            Auth::checkPassword(input($_POST, 'current'));
+        }
+        $trust ? CloudflareAccess::turnOn($trust, $password) : CloudflareAccess::turnOff();
+        if (Auth::ways() !== $before) {
+            Activity::add('Changed sign-in to ' . implode(' or ', array_filter([$cloudflare ? 'Cloudflare' : '', $password ? 'the password' : ''])));
+        }
+        Auth::stay($visitor);
+        self::flash('Saved.');
+        return self::cameFrom();
     }
 
     private static function postLook(array $p): string

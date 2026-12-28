@@ -22,42 +22,27 @@ $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">'
 <aside>
   <a class="brand" href="/manage"><img src="<?= e($mark) ?>" alt=""> <?= e(Look::brand($look)) ?></a>
   <nav aria-label="Manager">
-<?php foreach (['overview' => ['/manage', 'Overview'], 'projects' => ['/manage/projects', 'Projects'], 'buckets' => ['/manage/buckets', 'Files'], 'look' => ['/manage/look', 'Look'], 'tokens' => ['/manage/tokens', 'API tokens']] as $key => [$href, $label]): ?>
-    <a href="<?= $href ?>"<?= $section === $key ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+<?php
+$icons = [
+    'overview' => '<path d="M3 3h5.500v5.500H3zM11.500 3H17v5.500h-5.500zM3 11.500h5.500V17H3zM11.500 11.500H17V17h-5.500z"/>',
+    'projects' => '<path d="M10 2.500 17 6v8l-7 3.500L3 14V6zM3 6l7 3.500L17 6M10 9.500v8"/>',
+    'buckets' => '<path d="M2.500 5.500A1.500 1.500 0 0 1 4 4h3.500l2 2.250H16a1.500 1.500 0 0 1 1.500 1.500V14.500A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500z"/>',
+    'look' => '<path d="M10 2.500a7.500 7.500 0 1 0 0 15c1.300 0 1.900-.9 1.600-1.900-.4-1.300.4-2.300 1.700-2.300h1.700c1.500 0 2.500-1.100 2.500-2.800 0-4.400-3.400-8-7.500-8z"/><path d="M6.500 9.500h.01M9 6h.01M13 6.700h.01"/>',
+    'tokens' => '<circle cx="6.500" cy="13.500" r="3.500"/><path d="M9 11l7.500-7.500M13 7l2.500 2.500"/>',
+];
+foreach (['overview' => ['/manage', 'Overview'], 'projects' => ['/manage/projects', 'Projects'], 'buckets' => ['/manage/buckets', 'Files'], 'look' => ['/manage/look', 'Look'], 'tokens' => ['/manage/tokens', 'API tokens']] as $key => [$href, $label]): ?>
+    <a href="<?= $href ?>"<?= $section === $key ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 20 20" aria-hidden="true"><?= $icons[$key] ?></svg><span><?= $label ?></span><?= isset($counts[$key]) && $counts[$key] > 0 ? '<small>' . number_format($counts[$key]) . '</small>' : '' ?></a>
 <?php endforeach ?>
   </nav>
   <div class="side-end">
     <a class="update" href="/manage/update"<?= $newer ? '' : ' hidden' ?>>Update to <span><?= e($newer) ?></span></a>
-    <a class="open out" href="/" target="_blank">Open download page</a>
-    <a class="version" href="/manage/update">SunUP <?= e(SUNUP_VERSION) ?></a>
-    <details class="me bell">
-      <summary><span class="face"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4c0 3.5-1.5 5-1.5 5h11S12 9.500 12 6a4 4 0 0 0-4-4zM6.500 13.500a1.600 1.600 0 0 0 3 0"/></svg></span><span class="who-am-i">Activity</span></summary>
-      <div class="menu">
-<?php $entries = $activity; require __DIR__ . '/activity.php' ?>
-      </div>
-    </details>
-    <details class="me">
-      <summary><span class="face"><?php /* Cloudflare's logo is theirs. See the readme. */ ?><?= $cloudflare ? '<img class="cf" src="/assets/cloudflare-cloud.png" alt="">' : '<img src="' . e($mark) . '" alt="">' ?></span><span class="who-am-i"><?= $cloudflare ? e($who) : 'Account' ?></span></summary>
-      <div class="menu">
-<?php if ($cloudflare): ?>
-        <p class="soft">Signed in with Cloudflare</p>
-        <p><?= e($who) ?></p>
-<?php else: ?>
-        <p class="soft">Signed in with the password</p>
-<?php endif ?>
-        <form method="post" action="/manage/logout"><?= $csrfField ?><button>Sign out</button></form>
-<?php if ($cloudflare): ?>
-        <form method="post" action="/manage/sign-in" data-confirm="Go back to SunUP's own password? Cloudflare still asks first, for as long as its application covers this page."><?= $csrfField ?><button class="link" name="with" value="password">Use the password instead</button></form>
-<?php elseif ($visitor): ?>
-        <form method="post" action="/manage/sign-in"><?= $csrfField ?><button class="link" name="with" value="cloudflare">Only use Cloudflare to sign in</button></form>
-<?php endif ?>
-      </div>
-    </details>
+<?php require __DIR__ . '/account.php' ?>
   </div>
 </aside>
 <main data-csrf="<?= e(Auth::csrf()) ?>">
 <?= $content ?>
 </main>
+<?php require __DIR__ . '/account-windows.php' ?>
 <div class="toasts" role="status">
 <?php foreach ($toasts as [$kind, $html]) { require __DIR__ . '/toast.php'; } ?>
 </div>

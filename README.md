@@ -211,7 +211,7 @@ That's all you need. When you're ready:
 
 ### Go back to the password
 
-In the manager, select the circle at the bottom of the sidebar, then **Use the password instead**. If you can't get into the manager, run this on your server as root:
+In the manager, select your account at the bottom of the sidebar, then **Sign-in settings**. Tick **Password**, enter it once, and save. You can keep both ways on, or untick **Cloudflare**. If you can't get into the manager, run this on your server as root:
 
 ```sh
 su -s /bin/sh www-data -c 'php /opt/sunup/bin/console use-password'
@@ -249,12 +249,13 @@ Open `downloads.example.com/manage` and sign in.
 | Look | Pick a theme, and set the name, logo and color of your download pages. |
 | API tokens | Let your terminal or build pipeline publish for you. |
 
-At the bottom of the sidebar:
+Select your account at the bottom of the sidebar for the rest:
 
 - **Open download page** shows what your visitors see.
-- **SunUP** and its version number check for updates. SunUP also looks by itself every 10 minutes, and a yellow button appears when there's a newer one.
-- The bell shows the last 50 changes and who made them. That's an email address, a token's name or GitHub.
-- The circle shows who you're signed in as, and lets you sign out. You can also switch between Cloudflare and the password there.
+- **Sign-in settings** has the ways to sign in: Cloudflare, the password, or both.
+- **Check for updates** looks for a newer version. SunUP also looks by itself every 10 minutes, and a yellow button appears when there's a newer one.
+- **Activity** shows the last 50 changes and who made them. That's an email address, a token's name or GitHub.
+- **Sign out** signs you out. With Cloudflare, that's for everything behind it.
 
 If you use the password, an address has to wait 15 minutes after ten wrong tries. Changing the password signs everyone out.
 

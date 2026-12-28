@@ -106,7 +106,10 @@ for (const area of document.querySelectorAll('.files-drop')) {
 }
 
 for (const button of document.querySelectorAll('[data-open]')) {
-  button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
+  button.addEventListener('click', () => {
+    closeMenus();
+    document.getElementById(button.dataset.open).showModal();
+  });
 }
 for (const button of document.querySelectorAll('[data-close]')) {
   button.addEventListener('click', () => button.closest('dialog').close());
@@ -241,7 +244,7 @@ if (linkWindow) {
   });
 }
 
-// The two sidebar menus: opening one, clicking elsewhere or pressing Escape closes the other.
+// The account menu closes when you click elsewhere, press Escape or pick something in it.
 const menus = document.querySelectorAll('details.me');
 const closeMenus = (except) => menus.forEach((menu) => menu !== except && menu.removeAttribute('open'));
 document.addEventListener('click', (event) => closeMenus(event.target.closest('details.me')));

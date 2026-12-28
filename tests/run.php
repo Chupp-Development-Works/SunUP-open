@@ -530,7 +530,38 @@ http('POST', '/manage/projects/new', ['slug' => 'viacf', 'name' => 'Via CF', 'cs
 check('activity shows the email', (array_column(Activity::latest(), 'who', 'what')['Added the project Via CF'] ?? '') === 'me@example.com');
 $out = http('POST', '/manage/logout', ['csrf' => $m[1]], $as, false);
 check('signs out of Cloudflare too', $out['status'] === 200 && str_contains($out['headers']['refresh'] ?? '', '/cdn-cgi/access/logout'));
-CloudflareAccess::turnOff();
+
+// Sign-in settings
+$cfForm = function (array $f, string $token) use ($cf, $sess): array {
+    $r = http('GET', '/manage', null, $cf($token));
+    preg_match('/data-csrf="([a-f0-9]+)"/', $r['body'], $m);
+    return http('POST', '/manage/sign-in', $f + ['csrf' => $m[1], 'team' => 'team', 'aud' => 'app-aud'], [$sess($r), ...$cf($token)], false);
+};
+$state = fn () => Auth::ways() + ['iss' => CloudflareAccess::trusted()['iss'] ?? '', 'aud' => CloudflareAccess::trusted()['aud'] ?? ''];
+$only = $state();
+foreach ([
+    'no way in' => [], 'another application' => ['cloudflare' => '1', 'aud' => 'other-aud'], 'another team' => ['cloudflare' => '1', 'team' => 'evil'],
+    'a team that is not one' => ['cloudflare' => '1', 'team' => 'evil.example/x'], 'an empty tag' => ['cloudflare' => '1', 'aud' => ''],
+    'a password they do not know' => ['password' => '1', 'current' => 'nope'], 'the same, next to Cloudflare' => ['cloudflare' => '1', 'password' => '1'],
+] as $what => $f) {
+    $cfForm($f, $jwt());
+    check("sign-in settings refuse $what", $state() === $only, $state());
+}
+$cfForm(['cloudflare' => '1', 'password' => '1', 'team' => 'https://Team.cloudflareaccess.com/', 'current' => 'correct horse battery'], $jwt());
+$in = http('POST', '/manage/login', ['password' => 'correct horse battery'], [], false);
+$pw = [$sess($in)];
+check('both ways can be on', Auth::ways() === ['cloudflare' => true, 'password' => true] && http('GET', '/manage', null, $cf($jwt()))['status'] === 200 && http('GET', '/manage')['headers']['location'] === "$url/manage/login" && str_contains(http('GET', '/manage', null, $pw)['body'], 'Signed in with the password'));
+check('a bad Cloudflare token still gets nobody in', http('GET', '/manage', null, $cf($jwt(['aud' => ['other-aud']])))['status'] === 303 && http('GET', '/manage', null, $cf($jwt([], [], $stranger)))['status'] === 303);
+preg_match('/data-csrf="([a-f0-9]+)"/', http('GET', '/manage', null, $pw)['body'], $m);
+http('POST', '/manage/sign-in', ['csrf' => $m[1], 'cloudflare' => '1', 'team' => 'team', 'aud' => 'app-aud'], $pw, false);
+check('the password can only go when Cloudflare works for you', Auth::ways()['password']);
+$r = http('POST', '/manage/logout', ['csrf' => $m[1]], $pw, false);
+check('signing out of a password session stays here', $r['headers']['location'] === "$url/manage/login");
+$cfForm(['cloudflare' => '1'], $jwt());
+check('back to only Cloudflare', $state() === $only && http('GET', '/manage', null, $cf($jwt()))['status'] === 200);
+$r = $cfForm(['password' => '1', 'current' => 'correct horse battery'], $jwt());
+check('or only the password, still signed in', Auth::ways() === ['cloudflare' => false, 'password' => true] && http('GET', '/manage', null, [$sess($r)])['status'] === 200 && http('GET', '/manage', null, $cf($jwt()))['status'] === 303);
+check('the activity says so', in_array('Changed sign-in to Cloudflare or the password', array_column(Activity::latest(), 'what'), true));
 check('back to the password', http('GET', '/manage', null, $cf($jwt()))['headers']['location'] === "$url/manage/login" && http('POST', '/manage/login', ['password' => 'correct horse battery'], [], false)['status'] === 303);
 unlink(getenv('TEST_CERTS'));
 for ($i = 0; $i < 10; $i++) {
