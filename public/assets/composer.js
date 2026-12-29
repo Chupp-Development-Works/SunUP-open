@@ -13,7 +13,7 @@ const problem = document.getElementById('composer-problem');
 const bumps = form.querySelector('.bumps');
 
 const OS = { windows: 'Windows', macos: 'macOS', linux: 'Linux', android: 'Android', any: 'Any platform' };
-const ARCH = { any: 'Any processor', x64: '64-bit', arm64: 'ARM64', x86: '32-bit', armv7: 'ARMv7', universal: 'Universal' };
+const ARCH = { any: 'Any CPU', x64: '64-bit', arm64: 'ARM64', x86: '32-bit', armv7: 'ARMv7', universal: 'Universal' };
 
 let items = [];
 let queue = Promise.resolve();
