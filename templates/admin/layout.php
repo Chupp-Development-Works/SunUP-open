@@ -1,6 +1,6 @@
 <?php
 $bare = empty($admin);
-$mark = Look::logoUrl($look) ?: '/assets/icon.svg';
+$mark = Look::logoUrl($look) ?: '/assets/icon.svg?v=' . SUNUP_VERSION;
 $csrfField = '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">';
 ?>
 <!doctype html>

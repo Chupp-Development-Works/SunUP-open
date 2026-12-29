@@ -6,7 +6,7 @@
   --side: light-dark(#101722, #090d13); --ink: light-dark(#131b28, #eef2f8); --soft: light-dark(#56617a, #99a5ba);
   --line: light-dark(#dfe4ec, #283243); --field: light-dark(#b4bdcc, #45526a); --on: light-dark(#fff, #0e131b);
   --pick: light-dark(#2456c4, #8fb4ff); --good: light-dark(#0f7d57, #52cf9b); --warn: light-dark(#935900, #eab04a);
-  --bad: light-dark(#c22f3d, #ff8585); --sun: light-dark(#e5304c, #f0566d);
+  --bad: light-dark(#c22f3d, #ff8585); --sun: light-dark(#dd4a35, #f0604d);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   font: 16px/1.5 "SunUP Sans", system-ui, sans-serif;
 }

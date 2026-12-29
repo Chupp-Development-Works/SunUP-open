@@ -38,7 +38,7 @@ $parts = [
   </fieldset>
   <fieldset class="card pad"><legend>Color</legend>
     <?= $check('use_accent', $v['accent'] !== '', 'Use my own color for buttons and bands') ?>
-    <label>Color <input type="color" name="accent" value="<?= e($v['accent'] ?: '#e5304c') ?>"><span class="hint">A project can have a color of its own, under its Settings.</span></label>
+    <label>Color <input type="color" name="accent" value="<?= e($v['accent'] ?: '#dd4a35') ?>"><span class="hint">A project can have a color of its own, under its Settings.</span></label>
   </fieldset>
   <fieldset class="card pad"><legend>Footer</legend>
     <label>Text <textarea name="footer" rows="2" maxlength="300" placeholder="<?= e($v['name']) ?>"><?= e($v['footer']) ?></textarea></label>
