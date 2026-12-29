@@ -107,6 +107,17 @@ final class Releases
         return null;
     }
 
+    /** What a project's page opens with: stable, or the next channel along when nothing stable is out yet. */
+    public static function firstChannel(array $project): string
+    {
+        foreach (self::CHANNELS as $channel) {
+            if (self::pick($project, $channel)) {
+                return $channel;
+            }
+        }
+        return 'stable';
+    }
+
     public static function assetUrl(string $slug, string $version, string $filename): string
     {
         return files_url('/dl/' . $slug . '/' . rawurlencode($version) . '/' . rawurlencode($filename));

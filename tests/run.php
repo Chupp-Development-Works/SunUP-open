@@ -305,6 +305,12 @@ $form("$winAt/asset-platform", ['filename' => 'Fresh-2.0.0-linux-arm64.zip', 'os
 Db::run("UPDATE projects SET public_key = 'x' WHERE slug = 'fresh-app-2'");
 $form("$winAt/asset-platform", ['filename' => 'Fresh-2.0.0-linux-arm64.zip', 'os' => 'macos', 'arch' => 'x64'], $winAt);
 check('not to nonsense, and not under a signature', $winFresh()['assets'][0]['os'] === 'windows');
+Db::run("UPDATE projects SET public_key = '' WHERE slug = 'fresh-app-2'");
+Db::run("UPDATE releases SET channel = 'beta' WHERE version = '2.0.0' AND project_id = ?", [Releases::project('fresh-app-2')['id']]);
+$winHome = http('GET', '/')['body'];
+$winPage = http('GET', '/fresh-app-2')['body'];
+check('a project with only a beta shows it', str_contains($winHome, '<span class="tag">Beta</span> 2.0.0') && str_contains($winPage, 'Version 2.0.0 <span class="tag">Beta</span>') && !str_contains($winPage, '?channel=stable'));
+check('but apps on stable are not offered it', http('GET', '/api/v1/projects/fresh-app-2/latest')['json']['latest'] === null);
 Releases::deleteProject(Releases::project('fresh-app-2'));
 $form('/manage/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
 check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '');

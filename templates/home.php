@@ -13,7 +13,7 @@
 <?php foreach ($projects as $p): ?>
   <li><a href="/<?= e($p['slug']) ?>">
     <span><strong><?= e($p['name']) ?></strong><?php if ($p['tagline'] !== ''): ?><span class="muted"><?= e($p['tagline']) ?></span><?php endif ?></span>
-    <?= $p['latest'] ? '<span class="number">' . e($p['latest']['version']) . '</span>' : '<span class="muted">Not released</span>' ?>
+    <?= $p['latest'] ? '<span class="number">' . ($p['latest']['channel'] === 'stable' ? '' : '<span class="tag">' . ucfirst($p['latest']['channel']) . '</span> ') . e($p['latest']['version']) . '</span>' : '<span class="muted">Not released</span>' ?>
   </a></li>
 <?php endforeach ?>
 </ul>

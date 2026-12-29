@@ -298,6 +298,8 @@ Select a project in the sidebar to open it.
 | Beta | People who chose beta. They get stable releases too. |
 | Nightly | People who chose nightly. They get everything. |
 
+Until a project has a stable release, its page shows the newest beta or nightly one, with a label. Apps that check for updates still only get the channel they ask for.
+
 You can't replace a file once it's published, so nobody ends up with two different copies of the same version. Publish a new version instead.
 
 ### Staged rollouts

@@ -90,7 +90,7 @@ final class Site
     {
         $projects = Db::all('SELECT * FROM projects WHERE listed = 1 ORDER BY name COLLATE NOCASE');
         foreach ($projects as &$project) {
-            $project['latest'] = Releases::pick($project, 'stable')[0] ?? null;
+            $project['latest'] = Releases::pick($project, Releases::firstChannel($project))[0] ?? null;
         }
         header('Vary: Cookie');
         header('Cache-Control: private, max-age=0, must-revalidate');
@@ -100,8 +100,8 @@ final class Site
     private static function project(string $slug): never
     {
         $project = Releases::project($slug);
-        $channel = input($_GET, 'channel', 'stable');
-        $channel = in_array($channel, Releases::CHANNELS, true) ? $channel : 'stable';
+        $channel = input($_GET, 'channel');
+        $channel = in_array($channel, Releases::CHANNELS, true) ? $channel : Releases::firstChannel($project);
         // Releases still rolling out stay off the page until they reach everyone.
         $everyone = fn (array $r) => $r['status'] === 'yanked' || (int) $r['rollout'] >= 100;
         $releases = array_values(array_filter(Releases::visible((int) $project['id'], $channel, ['live', 'yanked']), $everyone));

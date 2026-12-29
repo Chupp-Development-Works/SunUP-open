@@ -14,7 +14,7 @@
     <p class="muted">No release on this channel yet.</p>
 <?php endif ?>
 <?php if ($latest): ?>
-    <p class="version"><span class="number">Version <?= e($latest['version']) ?></span> <span class="muted">Released <?= human_date($latest['published_at']) ?><?= $primary ? ', ' . human_size((int) $primary['size']) : '' ?></span></p>
+    <p class="version"><span class="number">Version <?= e($latest['version']) ?><?= $latest['channel'] === 'stable' ? '' : ' <span class="tag">' . ucfirst($latest['channel']) . '</span>' ?></span> <span class="muted">Released <?= human_date($latest['published_at']) ?><?= $primary ? ', ' . human_size((int) $primary['size']) : '' ?></span></p>
 <?php endif ?>
     </div>
     <?php if ($project['homepage'] !== ''): ?><p class="website"><a class="out" href="<?= e($project['homepage']) ?>">Project website</a></p><?php endif ?>
@@ -23,9 +23,9 @@
 </div></div>
 <div class="below">
 <div class="rest">
-<?php if (count($channels) > 1 || $channel !== 'stable'): ?>
+<?php if (count($channels) > 1 || !in_array($channel, $channels ?: ['stable'], true)): ?>
 <nav class="channels" aria-label="Release channel">
-<?php foreach (Releases::CHANNELS as $c): if ($c !== 'stable' && !in_array($c, $channels, true)) continue; ?>
+<?php foreach (Releases::CHANNELS as $c): if ($c !== $channel && !in_array($c, $channels, true)) continue; ?>
   <a href="?channel=<?= $c ?>"<?= $c === $channel ? ' aria-current="page"' : '' ?>><?= ucfirst($c) ?></a>
 <?php endforeach ?>
 </nav>
