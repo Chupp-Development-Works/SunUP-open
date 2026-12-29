@@ -1,8 +1,7 @@
 <?php
-$siteAccent = Look::accent($look, $project ?? null);
+$own = $project['accent'] ?? '';
 // The custom CSS comes last, so it can change anything.
-$css = ($siteAccent !== '' ? ":root{--accent:$siteAccent;--on-accent:" . on_accent($siteAccent) . '}' : '')
-    . $look['css'];
+$css = ($own !== '' ? ":root{--accent:$own;--on-accent:" . on_accent($own) . '}' : '') . $look['css'];
 ?>
 <!doctype html>
 <html lang="en" data-mode="<?= e($look['mode']) ?>">
@@ -14,11 +13,12 @@ $css = ($siteAccent !== '' ? ":root{--accent:$siteAccent;--on-accent:" . on_acce
 <?php endif ?>
 <?php require __DIR__ . '/icons.php' ?>
 <link rel="stylesheet" href="/assets/style.css?v=<?= SUNUP_VERSION ?>">
-<link rel="stylesheet" id="theme" href="/assets/theme-<?= e($look['theme']) ?>.css?v=<?= SUNUP_VERSION ?>">
+<link rel="stylesheet" id="layout" href="/assets/layout-<?= e($look['layout']) ?>.css?v=<?= SUNUP_VERSION ?>">
+<style id="look" nonce="<?= $nonce ?>"><?= Look::css($look) ?></style>
 <?php if ($css !== ''): ?><style nonce="<?= $nonce ?>"><?= $css ?></style>
 <?php endif ?>
 </head>
-<body class="<?= e($template) ?>-page theme-<?= e($look['theme']) ?>">
+<body class="<?= e($template) ?>-page layout-<?= e($look['layout']) ?>">
 <?= $content ?>
 </body>
 </html>

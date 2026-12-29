@@ -1,0 +1,24 @@
+/* Editorial: the changes first, with files alongside */
+.brand { font: var(--heading-weight) 1.2rem var(--heading-font); }
+.lead > .in::after { content: ""; display: block; border-bottom: 1px solid var(--ink); }
+.hero { padding-block: 44px 48px; }
+.hero h1 { font-size: clamp(3rem, 8.5vw, 6rem); line-height: 1; }
+.lede { font: 400 1.45rem/1.45 var(--heading-font); }
+.rest { padding-top: 36px; gap: 44px; }
+.box > h2 { font-size: 1.7rem; }
+.notes { font-size: 1.05rem; }
+.box, .projects a { background: none; border: 0; padding: 0; border-radius: 0; }
+.projects { gap: 0; }
+.projects a { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.projects a:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+.projects a { padding: 26px 0; }
+.projects li:first-child a { padding-top: 0; }
+.projects strong { font-size: 2rem; }
+@media (min-width: 900px) {
+  .rest:has(.changes) { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); column-gap: 72px; }
+  .rest > .channels { grid-column: 1 / -1; }
+  .rest > .changes { grid-column: 1; grid-row: 1 / span 3; }
+  .rest:has(.channels) > .changes { grid-row: 2 / span 3; }
+  .rest > .files, .rest > .key { grid-column: 2; }
+}
+@media (max-width: 899px) { .changes { order: -1; } .channels { order: -2; } }

@@ -1,0 +1,21 @@
+/* Dashboard: files and changes side by side */
+.hero { padding-block: 24px 36px; }
+.hero > div { display: grid; }
+.hero h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.lede { margin-top: 8px; }
+.get { margin-top: 22px; }
+.rest { padding-top: 24px; }
+.projects { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; }
+.projects a { flex-direction: column; align-items: start; gap: 28px; padding: 26px; }
+.projects .number { font-size: 1.4rem; }
+@media (min-width: 900px) {
+  .hero > div:has(.get) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; }
+  .hero .get { grid-area: 1 / 2 / span 2; margin: 0; flex-direction: row-reverse; }
+}
+@media (min-width: 1000px) {
+  .rest:has(.changes) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rest > .channels { grid-column: 1 / -1; }
+  .rest > .files, .rest > .key { grid-column: 1; }
+  .rest > .changes { grid-column: 2; grid-row: span 2; }
+  .rest:has(.channels) > .changes { grid-row: 2 / span 2; }
+}

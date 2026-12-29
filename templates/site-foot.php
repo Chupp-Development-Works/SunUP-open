@@ -1,4 +1,4 @@
-<?php $canSwitch = $look['visitor_themes'] && !on_files_host(); $default = Look::saved()['theme']; ?>
+<?php $canSwitch = $look['visitor_themes'] && !on_files_host(); ?>
 <footer class="foot">
   <p><?= $look['footer'] !== '' ? nl2br(e($look['footer'])) : e($look['name']) ?></p>
   <div class="foot-links">
@@ -19,9 +19,9 @@
     <label><input type="radio" name="mode" value="<?= $mode ?>"<?= $mode === $look['mode'] ? ' checked' : '' ?>><span><?= $label ?></span></label>
 <?php endforeach ?>
   </div></fieldset>
-  <fieldset><legend>Theme</legend><div class="themes">
-<?php foreach (array_keys(Look::THEMES) as $theme): ?>
-    <label><input type="radio" name="theme" value="<?= $theme === $default ? '' : $theme ?>" data-theme="<?= $theme ?>"<?= $theme === $look['theme'] ? ' checked' : '' ?>><?= Look::thumbnail($theme) ?><span><?= ucfirst($theme) ?><?= $theme === $default ? ' <small>Default</small>' : '' ?></span></label>
+  <fieldset><legend>Look</legend><div class="themes">
+<?php foreach (['' => ['name' => 'Default', 'design' => ($look['picked'] === '' ? $look : Look::saved())]] + Look::looks() as $id => $l): ?>
+    <label><input type="radio" name="theme" value="<?= $id ?>" data-layout="<?= e($l['design']['layout']) ?>" data-css="<?= e(Look::css($l['design'])) ?>"<?= $id === $look['picked'] ? ' checked' : '' ?>><?= Look::thumbnail($l['design']) ?><span><?= $l['name'] ?></span></label>
 <?php endforeach ?>
   </div></fieldset>
   <p class="small muted">Only changes what you see, in this browser.</p>

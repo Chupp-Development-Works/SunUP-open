@@ -32,7 +32,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 
 - Gives each project a download page that picks the right file for the visitor's computer
 - Shows release notes, checksums and older versions
-- Comes in six themes, with your own name, logo, color and CSS
+- Looks how you want: eight ready-made looks, or pick your own layout, colors, fonts and shape
 - Adds a download button to any website with one line of HTML
 - Tells your apps when there's a newer version, and works with the updaters in Electron, Tauri and Sparkle apps
 - Has stable, beta and nightly channels
@@ -204,7 +204,7 @@ Everything here is done in the manager, at `https://downloads.example.com/manage
 
 That's all you need. When you're ready:
 
-- [Pick a theme, and add your name and logo](#change-how-it-looks).
+- [Pick a look, and add your name and logo](#change-how-it-looks).
 - [Put a download button on your website](#download-button-for-your-website).
 - [Have your app check for updates](#update-checks-in-your-app).
 - [Set up backups](#back-up).
@@ -246,7 +246,7 @@ Open `downloads.example.com/manage` and sign in.
 | Overview | See downloads per day and by platform, active installs, free disk space, your latest releases and recent changes. |
 | Projects | Add projects and publish releases. Each project has its own tabs. |
 | Files | Host images, fonts and other files that aren't releases. |
-| Look | Pick a theme, and set the name, logo and color of your download pages. |
+| Look | Set the layout, colors, fonts, name and logo of your download pages. |
 | API tokens | Let your terminal or build pipeline publish for you. |
 
 Select your account at the bottom of the sidebar for the rest:
@@ -341,30 +341,30 @@ To stop links from working, select **Turn off** next to their label on the **Fil
 
 ## Change how it looks
 
-Open the **Look** tab. **Live view** shows your download page as you change things, on a computer or a phone. Visitors see it after you select **Save changes**.
+Open the **Look** tab. The preview next to the settings shows every change right away, in light or dark, on a computer or a phone. Visitors see it after you select **Save changes**.
 
-![The Look tab, with the live view next to it](docs/look.png)
+![The Look tab, with the preview next to it](docs/look.png)
 
-| Theme | What it's like |
+Start from a ready-made look, then change any part of it:
+
+| Setting | What you can change |
 | --- | --- |
-| Standard | A clear page, with a card for each part. |
-| Split | The download fills one side of the screen. |
-| Banner | The download is in a full-width band. |
-| Compact | Small and quick, for long lists. |
-| Panels | A dark dashboard, side by side. |
-| Journal | The changes come first, with the files alongside. |
+| Layout | Cards, Centered, Banner, Split, Dashboard, Editorial or List. |
+| Colors | Pick one of twelve sets, or choose the page, cards, top area, text and buttons yourself. Light and dark have their own colors. |
+| Light or dark | Match each visitor's device, or always use one. |
+| Fonts | Six fonts, one for headings and one for text. |
+| Shape | How round the corners are, how wide the page is and how big the text is. |
 
-![The six themes](docs/themes.png)
+![The eight ready-made looks](docs/themes.png)
 
-- Every theme has light and dark colors. Panels is dark unless a visitor asks for light. The rest follow the visitor's computer.
+- Text on buttons and on the top area turns dark or light by itself, so it stays readable. The Look tab tells you when a color you picked makes other text hard to read.
 - The logo can be a PNG, JPEG, WebP or SVG, up to 200 KB. It's also the icon in the browser tab. The manager shows your logo and name too.
-- Your color is used for buttons and bands. The text on it turns black or white by itself, so it stays readable.
-- Visitors can pick another theme, or light or dark, with the **Settings** button at the bottom of every page. They see it right away. It's only for their browser, and you can turn it off.
+- Visitors can pick another look, or light or dark, with the **Settings** button at the bottom of every page. They see it right away. It's only for their browser, and you can turn it off.
 - **Powered by SunUP** always shows. It's how visitors find the source code, which the [license](#license) asks for.
 
 ### Custom CSS
 
-Open **Custom CSS** on the Look tab. It's added after the theme, so it can change anything. Select a name in the lists there to add it. To make every corner square, for example:
+Open **Custom CSS** on the Look tab. It's added last, so it can change anything. Select a name in the lists there to add it. To make every corner square, for example:
 
 ```css
 :root {

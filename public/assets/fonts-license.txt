@@ -1,11 +1,21 @@
-sans.woff2 is Hanken Grotesk. serif.woff2 is Newsreader. Both are under the
-SIL Open Font License 1.1, not the license of the rest of this project.
+sans.woff2 is Hanken Grotesk, serif.woff2 is Newsreader, display.woff2 is
+Bricolage Grotesque, round.woff2 is Nunito and code.woff2 is JetBrains Mono. All
+are under the SIL Open Font License 1.1, not the license of the rest of this project.
 
 Hanken Grotesk
 Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
 
 Newsreader
 Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+
+Bricolage Grotesque
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+
+Nunito
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+
+JetBrains Mono
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

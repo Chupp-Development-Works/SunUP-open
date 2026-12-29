@@ -3,7 +3,7 @@ $firstUrl = $firstProject ? "/manage/projects/$firstProject" : '/manage/projects
 $steps = [
     [$facts['projects'] > 0, 'Add a project', 'One for each app you want people to download.', '<button type="button" class="primary" data-open="add-project">Add project</button>'],
     [$hasRelease, 'Publish a release', $facts['projects'] ? 'Upload the files here, or copy them from GitHub under Settings.' : 'Upload the files here, or let SunUP copy them from GitHub.', $facts['projects'] ? "<a class=\"button\" href=\"$firstUrl\">Open project</a>" : ''],
-    [Look::isCustom(), 'Choose how your page looks', 'Pick a theme, then add your name, logo and color.', '<a class="button" href="/manage/look">Open Look</a>'],
+    [Look::isCustom(), 'Choose how your page looks', 'Pick a look, then add your name and logo.', '<a class="button" href="/manage/look">Open Look</a>'],
 ];
 $done = count(array_filter(array_column($steps, 0)));
 $recent = array_sum($days);

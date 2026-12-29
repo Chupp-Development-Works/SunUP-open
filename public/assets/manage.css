@@ -1,4 +1,8 @@
 /* The manager. Shares its look with OSapi and Uplight. */
+@font-face { font-family: "SunUP Display"; src: url(/assets/display.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "SunUP Round"; src: url(/assets/round.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "SunUP Serif"; src: url(/assets/serif.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "SunUP Code"; src: url(/assets/code.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
 @font-face { font-family: "SunUP Sans"; src: url(/assets/sans.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   color-scheme: light dark;
@@ -71,7 +75,6 @@ aside :focus-visible { outline-color: #8fb4ff; outline-offset: -3px; }
 /* Pages */
 main { min-width: 0; min-height: 0; overflow: auto; padding: 1.75rem 2rem 3rem; display: flex; flex-direction: column; gap: 1.25rem; }
 main > * { flex: none; width: 100%; max-width: 1320px; margin-inline: auto; }
-main > .look { max-width: none; }
 main > dialog { width: min(30rem, calc(100vw - 2rem)); margin: auto; }
 .top { display: flex; gap: 1rem; align-items: start; justify-content: space-between; }
 .top > :first-child { min-width: 0; }
@@ -209,14 +212,43 @@ label[hidden] { display: none; }
 fieldset { margin: 0; min-width: 0; }
 fieldset.card legend { float: left; width: 100%; padding: 0; font-size: 1.0625rem; font-weight: 700; }
 fieldset.card legend + * { clear: both; }
-.look { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; align-items: start; }
-.look-form { width: 100%; max-width: 1320px; margin-inline: auto; display: grid; gap: 1.25rem; }
-.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.1rem; }
-.themes label { cursor: pointer; align-content: start; gap: .2rem; line-height: 1.4; }
-.themes svg { display: block; width: 100%; border-radius: 8px; outline: 1px solid var(--field); margin-bottom: .35rem; }
-.themes input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
-.themes input:checked + svg { outline: 3px solid var(--pick); outline-offset: 2px; }
-.themes input:focus-visible + svg { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* The settings scroll by themselves, so the preview never leaves the screen. */
+main:has(> .look) { padding: 0; overflow: hidden; }
+main > .look { max-width: none; height: 100%; }
+.look { display: grid; grid-template-columns: minmax(22rem, 1fr) minmax(0, 1.2fr); }
+#look { overflow: auto; min-height: 0; padding: 1.75rem 1.75rem 0; display: grid; gap: 1.25rem; align-content: start; }
+.look .save { position: sticky; bottom: 0; z-index: 3; margin-inline: -1.75rem; padding: .9rem 1.75rem; background: var(--bg); border-top: 1px solid var(--line); }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .9rem; }
+.picks :is(button, label), .picks button:hover { display: grid; gap: .4rem; padding: 0; border: 0; background: none; font-weight: 500; text-align: left; line-height: 1.3; cursor: pointer; }
+.picks svg { display: block; width: 100%; border-radius: 8px; outline: 1px solid var(--field); }
+.picks :is(button, label):hover svg { outline: 2px solid var(--soft); }
+.picks input, .fonts input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+.picks input:checked + svg, .picks [aria-pressed="true"] svg, .picks [aria-pressed="true"]:hover svg { outline: 3px solid var(--pick); outline-offset: 2px; }
+.picks input:focus-visible + svg { outline: 3px solid var(--ink); outline-offset: 2px; }
+.swatches { display: flex; flex-wrap: wrap; gap: .5rem; }
+.swatches button { display: flex; align-items: center; gap: .55rem; min-height: 0; padding: .3rem .75rem .3rem .3rem; font-weight: 500; }
+.swatches svg { width: 40px; border-radius: 5px; outline: 1px solid var(--line); }
+.swatches [aria-pressed="true"] { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
+#ready[hidden], [data-modes][hidden], .swatches[hidden], .color [hidden], .colors[hidden] { display: none; }
+.colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .6rem 1.75rem; }
+.color { display: grid; grid-template-columns: auto minmax(0, 1fr) 6.2rem; align-items: center; gap: .75rem; font-weight: 500; }
+.color input[type="color"] { width: 3.2rem; }
+.color .mono { min-height: 2.25rem; padding: .2rem .6rem; }
+.fonts { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.fonts label { cursor: pointer; }
+.fonts span { display: block; padding: .55rem .8rem; border: 1px solid var(--field); border-radius: 8px; font-size: 1.1rem; line-height: 1.35; }
+.fonts span:hover { background: var(--well); }
+.fonts input:checked + span { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
+.fonts input:focus-visible + span { outline: 3px solid var(--pick); outline-offset: 2px; }
+.font-display { font-family: "SunUP Display"; font-weight: 750; }
+.font-round { font-family: "SunUP Round"; font-weight: 800; }
+.font-serif { font-family: "SunUP Serif"; }
+.font-code { font-family: "SunUP Code"; }
+.font-system { font-family: system-ui; }
+.slider span { display: flex; justify-content: space-between; }
+.slider output { color: var(--soft); font-variant-numeric: tabular-nums; }
+.slider output::after { content: " px"; }
+input[type="range"] { min-height: 1.75rem; padding: 0; border: 0; background: none; accent-color: var(--pick); cursor: pointer; }
 .drop { position: relative; display: grid; justify-items: center; align-content: center; gap: .9rem; min-height: 8.5rem; padding: 1.25rem; text-align: center; border: 2px dashed var(--field); border-radius: 10px; background: var(--well); overflow-wrap: anywhere; }
 .drop:hover, .drop:focus-within, .drop.over { border-color: var(--pick); }
 .drop.over { background: color-mix(in srgb, var(--pick) 10%, var(--well)); }
@@ -232,12 +264,9 @@ fieldset.card legend + * { clear: both; }
 .fold > .pad { padding-top: 0; }
 .tight :is(th, td) { padding: .3rem 1rem .3rem 0; white-space: normal; border: 0; box-shadow: none; }
 .insert, .insert:hover { font: .9rem var(--mono); font-weight: 400; min-height: 0; padding: .15rem .5rem; border-radius: 5px; white-space: nowrap; }
-.look .save { position: sticky; bottom: -3rem; z-index: 3; margin-inline: -.25rem; padding: .9rem .25rem; background: var(--bg); }
-
-.live { position: sticky; top: 0; height: calc(100dvh - 3.5rem); display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
-.live[hidden] { display: none; }
-.live header { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
-.live select { width: auto; flex: 1 1 0; min-width: 0; }
+.live { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--card); }
+.live header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+.live select { width: auto; flex: 1 1 5rem; min-width: 0; }
 .switch { display: flex; }
 .switch button { border-radius: 0; font-weight: 500; }
 .switch button:first-child { border-radius: 8px 0 0 8px; }
@@ -246,8 +275,12 @@ fieldset.card legend + * { clear: both; }
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--well); }
 .snapshot { height: auto; aspect-ratio: 16 / 9; margin: .5rem 1.25rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; pointer-events: none; }
 .stage iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #fff; }
-@media (min-width: 1100px) { .with-live { grid-template-columns: minmax(0, 1fr) minmax(380px, 44vw); } }
-@media (max-width: 1099px) { .live { position: fixed; inset: 0; z-index: 20; height: auto; border: 0; border-radius: 0; } }
+/* No room beside the settings: the preview stays on top of them. */
+@media (max-width: 62rem) {
+  .look { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42fr) minmax(0, 58fr); }
+  .live { order: -1; border: 0; border-bottom: 1px solid var(--line); }
+  #look { padding-top: 1.25rem; }
+}
 
 /* Forms */
 button, .button, input, select, textarea { font: inherit; color: var(--ink); min-height: 2.5rem; border-radius: 8px; border: 1px solid var(--field); background: var(--card); padding: .4rem .9rem; }
@@ -331,7 +364,10 @@ body.plain { display: grid; grid-template-columns: minmax(0, 1fr); place-items: 
   .file-list :is(th, td):last-child { padding-right: .75rem; }
   .file > span:last-child { min-width: 6rem; }
   .numbers { column-gap: 1.25rem; }
-  .switch button, #live-close { padding-inline: .7rem; }
+  .live header { padding: .45rem .75rem; gap: .5rem; }
+  .live header :is(button, select) { min-height: 2.25rem; padding: .2rem .65rem; }
+  #look { padding-inline: 1rem; }
+  .look .save { margin-inline: -1rem; padding: .7rem 1rem; }
   .facts { grid-template-columns: 1fr 1fr; }
   .facts div { padding: .9rem 1rem; }
   .facts div:nth-child(3) { border-left: 0; }
@@ -340,7 +376,6 @@ body.plain { display: grid; grid-template-columns: minmax(0, 1fr); place-items: 
   .steps li { flex-wrap: wrap; }
   .steps li > :is(button, .button) { margin-left: 3rem; }
   .steps li > div { flex-basis: 60%; }
-  .look .save { bottom: -1.5rem; }
   th, td { padding-inline: 1rem; }
   .pad { padding: 1.1rem 1rem; }
   .card > header { padding-inline: 1rem; }

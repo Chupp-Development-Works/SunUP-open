@@ -7,22 +7,18 @@
     <?php if ($project['tagline'] !== ''): ?><p class="lede"><?= e($project['tagline']) ?></p><?php endif ?>
     <div class="get">
 <?php if ($primary): ?>
-    <p><a class="button big" href="<?= e(Releases::assetUrl($project['slug'], $latest['version'], $primary['filename'])) ?>">Download for <?= e(Platform::OS[$os]) ?></a></p>
-    <p class="muted small"><?= e($primary['filename']) ?>, <?= human_size((int) $primary['size']) ?></p>
+    <a class="button big" href="<?= e(Releases::assetUrl($project['slug'], $latest['version'], $primary['filename'])) ?>">Download for <?= e(Platform::OS[$os]) ?></a>
 <?php elseif ($latest): ?>
-    <p><a class="button big" href="#files">Choose a file</a></p>
+    <a class="button big" href="#files">Choose a file</a>
 <?php else: ?>
     <p class="muted">No release on this channel yet.</p>
 <?php endif ?>
-    <?php if ($project['homepage'] !== ''): ?><p class="small"><a class="out" href="<?= e($project['homepage']) ?>">Project website</a></p><?php endif ?>
-    </div>
-  </div>
 <?php if ($latest): ?>
-  <div class="version">
-    <span class="number"><?= e($latest['version']) ?></span>
-    <span class="muted">Released <?= human_date($latest['published_at']) ?></span>
-  </div>
+    <p class="version"><span class="number">Version <?= e($latest['version']) ?></span> <span class="muted">Released <?= human_date($latest['published_at']) ?><?= $primary ? ', ' . human_size((int) $primary['size']) : '' ?></span></p>
 <?php endif ?>
+    </div>
+    <?php if ($project['homepage'] !== ''): ?><p class="website"><a class="out" href="<?= e($project['homepage']) ?>">Project website</a></p><?php endif ?>
+  </div>
 </section>
 </div></div>
 <div class="below">
@@ -39,14 +35,14 @@
 <section id="files" class="box files">
   <h2>All files</h2>
   <table>
-    <thead><tr><th>Platform</th><th>File</th><th class="num">Size</th><th>SHA-256</th></tr></thead>
+    <thead><tr><th>Platform</th><th>File</th><th class="num">Size</th><th><span class="sr">Download</span></th></tr></thead>
     <tbody>
 <?php foreach ($latest['assets'] as $a): ?>
     <tr>
-      <td><?= e(Platform::OS[$a['os']]) ?><?= $a['arch'] !== 'any' ? ' <span class="muted">' . e(Platform::ARCH[$a['arch']]) . '</span>' : '' ?></td>
-      <td><a href="<?= e(Releases::assetUrl($project['slug'], $latest['version'], $a['filename'])) ?>"><?= e($a['filename']) ?></a></td>
+      <td><strong><?= e(Platform::OS[$a['os']]) ?></strong><?= $a['arch'] !== 'any' ? ' <span class="muted">' . e(Platform::ARCH[$a['arch']]) . '</span>' : '' ?></td>
+      <td><span class="wrap"><?= e($a['filename']) ?></span><input class="hash" readonly aria-label="SHA-256 of <?= e($a['filename']) ?>" value="<?= e($a['sha256']) ?>"></td>
       <td class="num"><?= human_size((int) $a['size']) ?></td>
-      <td><input class="hash" readonly aria-label="SHA-256 of <?= e($a['filename']) ?>" value="<?= e($a['sha256']) ?>"></td>
+      <td><a class="button plain" href="<?= e(Releases::assetUrl($project['slug'], $latest['version'], $a['filename'])) ?>" aria-label="Download <?= e($a['filename']) ?>">Download</a></td>
     </tr>
 <?php endforeach ?>
     </tbody>

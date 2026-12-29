@@ -333,7 +333,7 @@ final class Admin
             } catch (HttpError $e) {
                 json_out(['problem' => $e->getMessage()]);
             }
-            json_out(['problem' => '']);
+            json_out(['problem' => '', 'css' => Look::css($values)]);
         }
         try {
             Look::save($values, $logo);

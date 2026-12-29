@@ -136,10 +136,23 @@ function is_web_address(string $url): bool
 /** Text color that stays readable on the given accent. */
 function on_accent(string $hex): string
 {
+    return luminance($hex) > 0.32 ? '#111111' : '#ffffff';
+}
+
+/** How bright a color looks, from 0 for black to 1 for white. */
+function luminance(string $hex): float
+{
     $lum = 0.0;
     foreach ([[1, 0.2126], [3, 0.7152], [5, 0.0722]] as [$at, $weight]) {
         $c = hexdec(substr($hex, $at, 2)) / 255;
         $lum += $weight * ($c <= 0.04045 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4);
     }
-    return $lum > 0.32 ? '#111111' : '#ffffff';
+    return $lum;
+}
+
+/** From 1, the same, to 21, black on white. Small text needs 4.5. */
+function contrast(string $a, string $b): float
+{
+    $pair = [luminance($a), luminance($b)];
+    return (max($pair) + .05) / (min($pair) + .05);
 }

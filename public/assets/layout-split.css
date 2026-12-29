@@ -1,0 +1,17 @@
+/* Split: the download fills one side of the screen */
+.rest { padding-top: 28px; gap: 44px; }
+.box, .projects a { background: none; border: 0; padding: 0; border-radius: 0; }
+.projects { gap: 0; }
+.projects a { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.projects a:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+.projects li:first-child a { padding-top: 0; }
+@media (min-width: 900px) {
+  main:not(.alone) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .lead { position: sticky; top: 0; height: 100dvh; overflow: auto; }
+  .lead > .in { max-width: none; min-height: 100%; padding-inline: clamp(28px, 4vw, 64px); display: flex; flex-direction: column; }
+  .hero { flex: 1; display: grid; align-content: end; padding-bottom: 56px; }
+  .hero h1 { font-size: clamp(2.8rem, 5.5vw, 5rem); }
+  .below { min-height: 100dvh; }
+  .rest, .foot { margin-inline: 0; padding-inline: clamp(28px, 4vw, 64px); }
+  .rest { padding-top: 56px; }
+}

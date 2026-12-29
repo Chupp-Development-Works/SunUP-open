@@ -1,0 +1,9 @@
+/* Centered: one app, one big button */
+.lead { text-align: center; }
+.hero { padding-block: clamp(40px, 8vw, 84px) clamp(48px, 9vw, 96px); }
+.hero h1 { font-size: clamp(2.6rem, 8vw, 5rem); }
+.lede { font-size: 1.3rem; margin-inline: auto; }
+.get { flex-direction: column; margin-top: 34px; }
+.button.big { font-size: 1.2rem; padding: 17px 36px; }
+.rest { padding-top: 40px; }
+.channels { justify-content: center; }

@@ -325,28 +325,30 @@ preg_match('/class="ticks"[^>]*><span>([\d,]+)</', Admin::chart(['2026-01-01' =>
 check('chart tops out at a round number', $m[1] === '80');
 
 // The Look tab
-$look = fn (array $f) => $form('/manage/look', $f + ['theme' => 'split', 'name' => 'Shop <b>', 'accent' => '#ffcc33', 'visitor_themes' => '1'], '/manage/look');
+$look = fn (array $f) => $form('/manage/look', $f + ['layout' => 'split', 'name' => 'Shop <b>', 'visitor_themes' => '1'], '/manage/look');
 $upload = function (string $path, string $file, array $f) use ($csrf, $cookie, $url): array {
-    return http('POST', $path, $f + ['csrf' => $csrf, 'theme' => 'split', 'name' => 'Shop <b>', 'logo' => new CURLFile($file, 'image/png', 'logo.png')], [...$cookie, "Referer: $url/manage/look"], false);
+    return http('POST', $path, $f + ['csrf' => $csrf, 'layout' => 'split', 'name' => 'Shop <b>', 'logo' => new CURLFile($file, 'image/png', 'logo.png')], [...$cookie, "Referer: $url/manage/look"], false);
 };
 check('page look', http('GET', '/manage/look', null, $cookie)['status'] === 200);
-$look(['use_accent' => '1', 'description' => 'Ours & yours', 'home' => 'https://www.shop.example/x', 'footer' => '<i>Bye</i>', 'manage_link' => '1', 'css' => '.box { color: red }']);
+$look(['light_accent' => '#FFCC33', 'dark_accent' => '#112233', 'light_top' => '#000000', 'heading' => 'serif', 'text' => 'code', 'radius' => '7', 'width' => '900', 'size' => '18', 'scheme' => 'light', 'description' => 'Ours & yours', 'home' => 'https://www.shop.example/x', 'footer' => '<i>Bye</i>', 'manage_link' => '1', 'css' => '.box { color: red }']);
 $home = http('GET', '/');
-check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], "href=\"$url/manage\"") && str_contains($home['body'], '/theme-split.css') && str_contains($home['body'], '--accent:#ffcc33;--on-accent:#111111}.box { color: red }</style>'));
+check('look shows on the front page', str_contains($home['body'], 'Shop &lt;b&gt;') && str_contains($home['body'], 'Ours &amp; yours') && str_contains($home['body'], '>shop.example<') && str_contains($home['body'], '&lt;i&gt;Bye') && str_contains($home['body'], "href=\"$url/manage\"") && str_contains($home['body'], '/layout-split.css') && str_contains($home['body'], '>.box { color: red }</style>'));
+check('every choice reaches the page', !array_filter([':root{color-scheme:light;', '--accent:light-dark(#ffcc33, #112233);', '--on-accent:light-dark(#111111, #ffffff);', '--font:"SunUP Code"', '--heading-font:"SunUP Serif"', '--radius:7px;', '--width:900px;', '--size:18px;'], fn (string $part) => !str_contains($home['body'], $part)));
+check('and the text on top of a color stays readable', str_contains($home['body'], '--on-top:light-dark(#ffffff, '));
 check('the credit always shows', str_contains($home['body'], 'Powered by SunUP') && str_contains(http('GET', '/app')['body'], 'Powered by SunUP'));
 check('the button on other websites follows', preg_match('/^#[0-9a-f]{6}$/D', http('GET', '/api/v1/projects/mirror')['json']['project']['accent'] ?? '') === 1 && Look::buttonColor(['accent' => '']) === '#ffcc33' && Look::buttonColor(['accent' => '#123456']) === '#123456');
-foreach (['no such theme' => ['theme' => '../style'], 'no name' => ['name' => ''], 'a script as the website' => ['home' => 'javascript:alert(1)'], 'a color that is not one' => ['use_accent' => '1', 'accent' => 'red;}'], 'CSS that ends the style tag' => ['css' => 'a{}</STYLE><script>'], 'too much CSS' => ['css' => str_repeat('a', 20001)]] as $what => $bad) {
+foreach (['no such layout' => ['layout' => '../style'], 'no such font' => ['heading' => 'x;}'], 'an impossible size' => ['width' => '99999'], 'light or dark that is neither' => ['scheme' => 'x;}'], 'no name' => ['name' => ''], 'a script as the website' => ['home' => 'javascript:alert(1)'], 'a color that is not one' => ['dark_accent' => 'red;}'], 'CSS that ends the style tag' => ['css' => 'a{}</STYLE><script>'], 'too much CSS' => ['css' => str_repeat('a', 20001)]] as $what => $bad) {
     $look($bad);
-    check("look refuses $what", Look::saved()['theme'] === 'split' && Look::saved()['name'] === 'Shop <b>' && Look::saved()['home'] === 'https://www.shop.example/x' && Look::saved()['accent'] === '#ffcc33' && Look::saved()['css'] === '.box { color: red }');
+    check("look refuses $what", Look::saved()['layout'] === 'split' && Look::saved()['heading'] === 'serif' && Look::saved()['width'] === 900 && Look::saved()['scheme'] === 'light' && Look::saved()['name'] === 'Shop <b>' && Look::saved()['home'] === 'https://www.shop.example/x' && Look::saved()['colors']['dark']['accent'] === '#112233' && Look::saved()['css'] === '.box { color: red }');
 }
 check('a refused form keeps what was typed', str_contains(http('GET', '/manage/look', null, $cookie)['body'], str_repeat('a', 20001)) && !str_contains(http('GET', '/manage/look', null, $cookie)['body'], str_repeat('a', 20001)));
 $png = "$dir/logo.png";
 file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
 $r = $upload('/manage/look/preview', $png, ['name' => 'Not yet']);
 $seen = http('GET', '/manage/look/preview?page=app', null, $cookie);
-check('live view shows changes before they are saved', $r['json'] === ['problem' => ''] && str_contains($seen['body'], 'Not yet') && str_contains($seen['body'], 'src="data:image/png;base64,') && str_contains($seen['headers']['content-security-policy'], "frame-ancestors 'self'"));
+check('live view shows changes before they are saved', $r['json']['problem'] === '' && str_starts_with($r['json']['css'], ':root{') && str_contains($seen['body'], 'Not yet') && str_contains($seen['body'], 'src="data:image/png;base64,') && str_contains($seen['headers']['content-security-policy'], "frame-ancestors 'self'"));
 check('visitors do not see them', !str_contains(http('GET', '/app')['body'], 'Not yet') && str_contains(http('GET', '/app')['headers']['content-security-policy'], "frame-ancestors 'none'") && http('GET', '/manage/look/preview')['status'] === 303);
-check('live view names a problem', http('POST', '/manage/look/preview', ['csrf' => $csrf, 'theme' => 'split'], $cookie, false)['json'] === ['problem' => 'Enter a name.']);
+check('live view names a problem', http('POST', '/manage/look/preview', ['csrf' => $csrf, 'layout' => 'split'], $cookie, false)['json'] === ['problem' => 'Enter a name.']);
 check('live view has an example', str_contains(http('GET', '/manage/look/preview?page=_example', null, $cookie)['body'], 'Example app'));
 $upload('/manage/look', $png, ['visitor_themes' => '1']);
 $logo = http('GET', '/_logo');
@@ -364,18 +366,33 @@ $logo = http('GET', '/_logo');
 check('an SVG logo cannot run scripts', $logo['headers']['content-type'] === 'image/svg+xml' && str_contains($logo['headers']['content-security-policy'], "default-src 'none'") && str_contains($logo['headers']['content-security-policy'], 'sandbox'));
 $look(['remove_logo' => '1']);
 check('logo removed', http('GET', '/_logo')['status'] === 404 && !str_contains(http('GET', '/')['body'], '/_logo'));
-$mine = ['Cookie: sunup_theme=journal; sunup_mode=dark'];
-check('visitors can pick their own', str_contains(http('GET', '/', null, $mine)['body'], '/theme-journal.css') && str_contains(http('GET', '/', null, $mine)['body'], 'data-mode="dark"') && str_contains(http('GET', '/', null, ['Cookie: sunup_theme=../x; sunup_mode=}'])['body'], '/theme-split.css'));
-$r = http('POST', '/_settings', ['theme' => 'journal', 'mode' => 'dark', 'back' => '//evil.example'], [], false);
+$mine = ['Cookie: sunup_theme=ink; sunup_mode=dark'];
+check('visitors can pick their own', str_contains(http('GET', '/', null, $mine)['body'], '/layout-journal.css') && str_contains(http('GET', '/', null, $mine)['body'], 'data-mode="dark"') && str_contains(http('GET', '/', null, ['Cookie: sunup_theme=../x; sunup_mode=}'])['body'], '/layout-split.css'));
+$r = http('POST', '/_settings', ['theme' => 'ink', 'mode' => 'dark', 'back' => '//evil.example'], [], false);
 check('their choice is a cookie, and never leads off this site', $r['headers']['location'] === "$url/" && str_contains($r['headers']['set-cookie'], 'sunup_mode=dark'), $r['headers']);
 $look(['visitor_themes' => '0']);
 $inManager = http('GET', '/manage', null, $cookie)['body'];
 check('the manager carries the name', str_contains($inManager, 'alt=""> Shop &lt;b&gt;</a>') && str_contains($inManager, ' - Shop &lt;b&gt;</title>'));
-check('unless that is turned off', str_contains(http('GET', '/', null, $mine)['body'], '/theme-split.css') && !str_contains(http('GET', '/')['body'], '/_settings'));
+check('unless that is turned off', str_contains(http('GET', '/', null, $mine)['body'], '/layout-split.css') && !str_contains(http('GET', '/')['body'], '/_settings'));
 check('look changes are in the activity', in_array('Changed the look: visitor settings', array_column(Activity::latest(), 'what'), true));
-foreach (array_keys(Look::THEMES) as $theme) {
-    check("theme $theme sets every variable", !array_diff(array_keys(Look::VARIABLES), array_keys(Look::values($theme))) && http('GET', "/assets/theme-$theme.css")['status'] === 200);
+foreach (Look::looks() as $id => $l) {
+    $c = $l['design']['colors'];
+    $readable = fn (array $set) => contrast($set['ink'], $set['bg']) >= 7 && contrast($set['ink'], $set['card']) >= 7 && contrast($set['accent'], $set['top']) >= 2;
+    check("look $id is complete and easy to read", Look::problem($l['design'] + Look::saved()) === null && $readable($c['light']) && $readable($c['dark']));
 }
+foreach (array_keys(Look::PALETTES) as $id) {
+    $sets = Look::palette($id);
+    check("colors $id: text on buttons and the top area is readable", !array_filter($sets, fn (array $set) => contrast(on_accent($set['accent']), $set['accent']) < 4 || contrast(on_accent($set['top']), $set['top']) < 4.5));
+}
+foreach (array_keys(Look::LAYOUTS) as $id) {
+    check("layout $id has its stylesheet", http('GET', "/assets/layout-$id.css")['status'] === 200);
+}
+check('the CSS list names every variable', array_keys(Look::VARIABLES) === array_keys(Look::variables(Look::saved())));
+$before = Meta::get('look');
+Meta::set('look', '{"theme":"banner","name":"Old","accent":"#aa0000","logo":0}');
+$old = Look::saved();
+check('a look from before 0.11 carries over', $old['layout'] === 'banner' && $old['name'] === 'Old' && $old['colors']['light']['accent'] === '#aa0000' && $old['colors']['dark']['accent'] === '#aa0000' && !isset($old['theme'], $old['accent']) && Look::problem($old) === null);
+Meta::set('look', $before);
 file_put_contents("$dir/settings.env", "# comment\nSUNUP_TEST_A='x \$y #z'\nSUNUP_TEST_B=plain\nAPP_URL=ignored\n");
 load_settings("$dir/settings.env");
 check('settings file', env('SUNUP_TEST_A') === 'x $y #z' && env('SUNUP_TEST_B') === 'plain' && env('APP_URL') === $url);
@@ -399,10 +416,12 @@ check('a labeled link opens the file', $r['status'] === 200 && $r['body'] === 'b
 check('the link does not give away its label', stripos(http('GET', $discord['url'])['body'] . json_encode($r['headers']) . $discord['url'], 'discord') === false);
 $token = explode('?token=', $discord['url'])[1];
 $missing = http('GET', '/cdn/secret/nothing.txt');
+// Each page has a random code for its style tags.
+$plain = fn (string $html) => preg_replace('/nonce="[^"]+"/', '', $html);
 $flipped = ($token[0] === 'A' ? 'B' : 'A') . substr($token, 1);
 foreach (['no token' => '/cdn/secret/a.txt', 'an empty one' => '/cdn/secret/a.txt?token=', 'a wrong one' => "/cdn/secret/a.txt?token=$flipped", 'an array' => '/cdn/secret/a.txt?token[]=x', 'a made-up end date' => "/cdn/secret/a.txt?token=$token.zzzzzz", 'a missing bucket' => '/cdn/not-a-bucket/a.txt'] as $what => $path) {
     $r = http('GET', $path);
-    check("private: $what looks like a missing file", $r['status'] === 404 && $r['body'] === str_replace('/cdn/secret/nothing.txt', explode('?', $path)[0], $missing['body']) && $r['headers']['cache-control'] === $missing['headers']['cache-control'], $r['status']);
+    check("private: $what looks like a missing file", $r['status'] === 404 && $plain($r['body']) === str_replace('/cdn/secret/nothing.txt', explode('?', $path)[0], $plain($missing['body'])) && $r['headers']['cache-control'] === $missing['headers']['cache-control'], $r['status']);
 }
 check('a token opens only its own file', http('GET', "/cdn/secret/dir/b%20c.txt?token=$token")['status'] === 404);
 $soon = Links::url(Buckets::find('secret'), 'a.txt', 'Discord', 1);

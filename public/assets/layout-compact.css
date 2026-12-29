@@ -1,0 +1,30 @@
+/* List: small and quick, for many files */
+.site-top { padding-block: 12px; }
+.brand img { height: 28px; }
+.hero { padding-block: 10px 22px; }
+.hero:first-child { padding-top: 24px; }
+.hero > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 32px; align-items: center; }
+.hero h1 { font-size: 1.7rem; letter-spacing: 0; }
+.lede { font-size: 1rem; margin-top: 0; }
+.get { grid-area: 1 / 2 / span 3; margin: 0; flex-direction: row-reverse; justify-content: end; }
+.website { margin: 0; }
+.version { text-align: right; }
+.button.big { font-size: 1rem; padding: 10px 18px; }
+.rest { padding-top: 24px; gap: 28px; }
+.box > h2 { font-size: 1rem; margin-bottom: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
+.box, .projects a { background: none; border: 0; padding: 0; border-radius: 0; }
+.projects { gap: 0; }
+.projects a { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.projects a:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+.projects a { padding: 9px 0; }
+.projects a > span:first-child { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; }
+.projects strong { font-size: 1rem; min-width: 11rem; }
+th, td { padding-block: 7px; }
+.release { padding-block: 12px; }
+.release:first-of-type { padding-top: 6px; }
+.notes > * { margin-bottom: 6px; }
+@media (max-width: 640px) {
+  .hero > div { grid-template-columns: minmax(0, 1fr); }
+  .get { grid-area: auto; margin-top: 14px; flex-direction: row; justify-content: start; }
+  .version { text-align: left; }
+}
