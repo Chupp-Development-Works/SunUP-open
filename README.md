@@ -197,10 +197,12 @@ Your apps, the download button and the [terminal tool](#publish-from-a-terminal)
 
 Everything here is done in the manager, at `https://downloads.example.com/manage`. If you skipped step 4, sign in with the password from step 2.
 
-1. **Add a project.** On the **Projects** tab, select **Add project**. Enter a name and an address, such as `my-app`. Its page is then at `/my-app`.
-2. **Make it yours.** On the project's **Settings** tab, add a tagline, your website and a color.
-3. **Publish a release.** Select **New release** and enter a version, such as `1.0.0`. Upload your files, write the notes, and select **Publish**. Already on GitHub? [Copy your releases](#copy-releases-from-github) instead.
-4. **Check it.** Select **Open its page**, and download your file.
+1. **Drop your files on the page.** Any page of the manager works, or select **New release**. SunUP reads the version and platforms from their names, such as `MyApp-1.0.0-linux-x64.AppImage`.
+2. **Check what it filled in.** The first time, name the new project too. Say what's new if you like.
+3. **Select Publish.** Already on GitHub? [Copy your releases](#copy-releases-from-github) instead.
+4. **See it.** Select **Open its page**, and download your file.
+
+Then open the project from the sidebar and select **Settings**, to add a tagline, your website and a color.
 
 That's all you need. When you're ready:
 
@@ -239,17 +241,16 @@ While SunUP is off, nobody can download anything and apps can't check for update
 
 Open `downloads.example.com/manage` and sign in.
 
-![The manager's Overview, with downloads per day](docs/manage.png)
+![The manager's home page, with downloads per day](docs/manage.png)
 
 | Tab | What you can do |
 | --- | --- |
-| Overview | See downloads per day and by platform, active installs, free disk space, your latest releases and recent changes. |
-| Projects | Add projects and publish releases. Each project has its own tabs. |
+| Home | See your projects, downloads per day and by platform, active installs, free disk space and recent changes. |
 | Files | Host images, fonts and other files that aren't releases. |
 | Look | Set the layout, colors, fonts, name and logo of your download pages. |
 | API tokens | Let your terminal or build pipeline publish for you. |
 
-Select your account at the bottom of the sidebar for the rest:
+Your projects are in the sidebar too, and **New release** is there on every page. Select your account at the bottom for the rest:
 
 - **Open download page** shows what your visitors see.
 - **Sign-in settings** has the ways to sign in: Cloudflare, the password, or both.
@@ -261,7 +262,7 @@ If you use the password, an address has to wait 15 minutes after ten wrong tries
 
 ### Projects
 
-Select a project to open it.
+Select a project in the sidebar to open it.
 
 | Tab | What you can do |
 | --- | --- |
@@ -282,10 +283,14 @@ Select a project to open it.
 
 ### Releases
 
-1. Select **New release**, enter a version and choose a channel.
-2. Add your files. SunUP reads the platform from the file name, such as `MyApp-linux-x64.AppImage`. Choose it yourself if the name doesn't say.
-3. Write the notes. You can use Markdown headings, lists, bold, links and code.
-4. Select **Publish**. Until then it's a draft that nobody else can see.
+1. Drop the files on any page of the manager, or select **New release**. They upload while you fill in the rest.
+2. Check the project, version and platforms. SunUP reads them from the file names. When a name has no version, it suggests the next one.
+3. Say what's new. You can use Markdown headings, lists, bold, links and code.
+4. Select **Publish**, or **Save as draft** to finish later. Nobody else can see a draft.
+
+![Publishing a release](docs/release.png)
+
+**Who gets it** has the channel and [rollout](#staged-rollouts). A version such as `1.4.0-beta.1` goes to Beta by itself. Picked the wrong platform? Change it on the release's page at any time.
 
 | Channel | Who gets it |
 | --- | --- |
@@ -297,7 +302,7 @@ You can't replace a file once it's published, so nobody ends up with two differe
 
 ### Staged rollouts
 
-Set **Rollout** to less than 100 before you publish, such as 10. About one in ten installs is then offered the new version, and the rest stay on the last one. If all is well, raise it to 100.
+Under **Who gets it**, set the percent to less than 100 before you publish, such as 10. About one in ten installs is then offered the new version, and the rest stay on the last one. If all is well, raise it to 100 on the release's page.
 
 - Raising the number only adds people. Nobody who already had the update loses it.
 - This needs an app that [sends an install ID](#update-checks-in-your-app). Apps that don't send one wait until 100.
@@ -391,7 +396,7 @@ Pictures can come from your own [Files buckets](#other-files), but not from othe
 - The ten newest releases are copied, with their notes and files. Drafts are skipped.
 - Pre-releases go to the beta channel.
 - The tag has to be a version, such as `v1.2.0` or `my-app-v1.2.0`.
-- The result of the last check is shown there. If one fails, the **Overview** tab says so.
+- The result of the last check is shown there. If one fails, the **Home** tab says so.
 
 For a private repository, or if GitHub says you've made too many requests, add a `GITHUB_TOKEN` under [Settings](#settings).
 

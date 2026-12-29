@@ -28,7 +28,11 @@ $status = $release['status'];
 <?php foreach ($release['assets'] as $a): ?>
     <tr>
       <td><?= e($a['filename']) ?></td>
+<?php if ($a['signature'] !== '' || $project['public_key'] !== ''): /* The signature covers the platform. */ ?>
       <td><?= e(Platform::OS[$a['os']]) ?><?= $a['arch'] === 'any' ? '' : ' <span class="soft">' . e(Platform::ARCH[$a['arch']]) . '</span>' ?></td>
+<?php else: ?>
+      <td><form method="post" action="<?= e($base) ?>/asset-platform" class="platform" data-saves><?= $csrf ?><input type="hidden" name="filename" value="<?= e($a['filename']) ?>"><select name="os" aria-label="Platform of <?= e($a['filename']) ?>"><?php foreach (Platform::OS as $k => $v): ?><option value="<?= $k ?>"<?= $k === $a['os'] ? ' selected' : '' ?>><?= e($v) ?></option><?php endforeach ?></select><select name="arch" aria-label="Processor of <?= e($a['filename']) ?>"><?php foreach (Platform::ARCH as $k => $v): ?><option value="<?= $k ?>"<?= $k === $a['arch'] ? ' selected' : '' ?>><?= $k === 'any' ? 'Any processor' : e($v) ?></option><?php endforeach ?></select><noscript><button>Save</button></noscript></form></td>
+<?php endif ?>
       <td class="num"><?= human_size((int) $a['size']) ?></td>
       <td><?= implode(', ', array_filter([$a['signature'] ? 'Yes' : '', $a['tauri_signature'] ? 'Tauri' : '', $a['sparkle_signature'] ? 'Sparkle' : ''])) ?: '<span class="soft">No</span>' ?></td>
       <td class="num"><?= number_format((int) $a['downloads']) ?></td>
@@ -43,18 +47,13 @@ $status = $release['status'];
 <?php elseif ($status !== 'yanked'): ?>
   <form class="pad" data-upload="release" data-url="/api/v1/projects/<?= e($project['slug']) ?>/releases/<?= e(rawurlencode($release['version'])) ?>/assets">
     <?php require __DIR__ . '/drop.php' ?>
-    <div class="fields">
-      <label>Platform <select name="os"><option value="">From the name</option><?php foreach (Platform::OS as $k => $v): ?><option value="<?= $k ?>"><?= e($v) ?></option><?php endforeach ?></select></label>
-      <label>Processor <select name="arch"><option value="">From the name</option><?php foreach (Platform::ARCH as $k => $v): ?><option value="<?= $k ?>"><?= e($v) ?></option><?php endforeach ?></select></label>
-      <button class="primary">Upload</button>
-    </div>
   </form>
 <?php endif ?>
 </div>
 
 <form method="post" action="<?= e($base) ?>" class="card pad" id="details"><?= $csrf ?>
   <h2><label for="notes">Release notes</label></h2>
-  <label class="bare"><textarea id="notes" name="notes" rows="12"><?= e($release['notes']) ?></textarea><span class="hint">You can use Markdown headings, lists, bold, links and code.</span></label>
+  <label class="bare"><textarea id="notes" name="notes" rows="8"><?= e($release['notes']) ?></textarea><span class="hint">You can use Markdown headings, lists, bold, links and code.</span></label>
   <div class="actions"><button><?= $status === 'draft' ? 'Save draft' : 'Save' ?></button></div>
 </form>
 </div>

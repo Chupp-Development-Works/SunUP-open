@@ -1,64 +1,48 @@
 <?php
-$firstUrl = $firstProject ? "/manage/projects/$firstProject" : '/manage/projects';
-$steps = [
-    [$facts['projects'] > 0, 'Add a project', 'One for each app you want people to download.', '<button type="button" class="primary" data-open="add-project">Add project</button>'],
-    [$hasRelease, 'Publish a release', $facts['projects'] ? 'Upload the files here, or copy them from GitHub under Settings.' : 'Upload the files here, or let SunUP copy them from GitHub.', $facts['projects'] ? "<a class=\"button\" href=\"$firstUrl\">Open project</a>" : ''],
-    [Look::isCustom(), 'Choose how your page looks', 'Pick a look, then add your name and logo.', '<a class="button" href="/manage/look">Open Look</a>'],
-];
-$done = count(array_filter(array_column($steps, 0)));
 $recent = array_sum($days);
 $most = max(array_column($platforms, 'n') ?: [1]);
 ?>
-<div class="top"><h1>Overview</h1></div>
-<div class="card facts">
-  <div><strong><?= number_format($facts['projects']) ?></strong><span class="soft">Projects</span></div>
-  <div><strong><?= number_format($facts['downloads']) ?></strong><span class="soft">Downloads</span></div>
-  <div><strong><?= number_format($facts['installs']) ?></strong><span class="soft">Active installs</span></div>
-  <div><strong><?= human_size($facts['free']) ?></strong><span class="soft">Free disk space</span></div>
-</div>
-<div class="with-side">
-<div class="stack">
-<?php if ($done < count($steps)): ?>
-  <div class="card">
-    <header><h2>Get started</h2><span class="soft"><?= $done ?> of <?= count($steps) ?> done</span></header>
-    <ol class="steps">
-<?php foreach ($steps as $i => [$isDone, $name, $about, $action]): ?>
-      <li<?= $isDone ? ' class="done"' : '' ?>><span class="mark-off" aria-hidden="true"><?= $isDone ? '<svg viewBox="0 0 16 16"><path d="M3.500 8.500l3 3 6-7"/></svg>' : $i + 1 ?></span><div><strong><?= $name ?></strong><?= $isDone ? '<span class="sr"> (done)</span>' : '' ?><p class="soft"><?= $about ?></p></div><?= $isDone ? '' : $action ?></li>
-<?php endforeach ?>
-    </ol>
-  </div>
-<?php endif ?>
-<?php if (!$hasRelease) require __DIR__ . '/page-preview.php' ?>
-<?php if ($hasRelease): ?>
-  <div class="card pad">
-    <div class="line"><h2>Downloads, last <?= count($days) ?> days</h2><strong><?= number_format($recent) ?></strong></div>
-<?php if ($recent): ?>
-    <?= Admin::chart($days) ?>
+<div class="top"><h1>Home</h1><div class="actions"><button type="button" data-open="add-project">Add project</button><button type="button" class="primary" data-compose>New release</button></div></div>
+<?php if (!$hasRelease): ?>
+<div class="card start"><h2>Publish your first release</h2><p class="soft">Drop your app's files anywhere on this page. SunUP works out the platforms and version, and makes the project for you.</p><div class="actions"><button type="button" class="primary" data-compose>Choose files</button><a class="button" href="/manage/look">Change how your page looks</a></div></div>
 <?php else: ?>
-    <p class="soft"><?= $facts['downloads'] ? 'SunUP started counting by day in version 0.4.0, so older downloads are only in the total.' : 'Nobody has downloaded anything yet.' ?></p>
+<div class="card at-a-glance">
+  <div class="glance-chart"><div class="line"><h2>Downloads, last <?= count($days) ?> days</h2><strong><?= number_format($recent) ?></strong></div><?= Admin::chart($days) ?></div>
+  <dl class="glance">
+    <div><dt>All downloads</dt><dd><?= number_format($facts['downloads']) ?></dd></div>
+    <div><dt>Active installs</dt><dd><?= number_format($facts['installs']) ?></dd></div>
+    <div><dt>Free disk space</dt><dd><?= human_size($facts['free']) ?></dd></div>
+  </dl>
+</div>
 <?php endif ?>
-  </div>
+<?php if ($projects): ?>
+<div class="card panel"><table class="project-list">
+  <thead><tr><th>Project</th><th>Newest</th><th>Last <?= count($days) ?> days</th><th class="num">Downloads</th><th class="num">Installs</th><th></th></tr></thead>
+  <tbody>
+<?php foreach ($projects as $p): ?>
+  <tr>
+    <td><a href="/manage/projects/<?= e($p['slug']) ?>"><?= e($p['name']) ?></a><?php if ($p['tagline'] !== '' || !$p['listed']): ?><div class="soft"><?= e($p['listed'] ? $p['tagline'] : 'Not on the front page') ?></div><?php endif ?></td>
+    <td><?= $p['latest'] ? e($p['latest']['version']) . '<div class="soft">' . human_date($p['latest']['published_at']) . '</div>' : '<span class="soft">Nothing yet</span>' ?></td>
+    <td><?= Admin::smallChart($p['days']) ?></td>
+    <td class="num"><?= number_format((int) $p['downloads']) ?></td>
+    <td class="num"><?= number_format((int) $p['installs']) ?></td>
+    <td class="row-actions"><a class="button out" href="/<?= e($p['slug']) ?>" target="_blank">Page</a> <button type="button" data-compose="<?= e($p['slug']) ?>">New release</button></td>
+  </tr>
+<?php endforeach ?>
+  </tbody>
+</table></div>
 <?php endif ?>
+<div class="thirds">
 <?php if ($releases): ?>
   <div class="card">
-    <header><h2>Latest releases</h2><a href="/manage/projects">All projects</a></header>
-    <div class="panel"><table>
-      <thead><tr><th>Release</th><th>Status</th><th class="num">Downloads</th><th>Published</th></tr></thead>
-      <tbody>
-<?php foreach ($releases as $r): ?>
-      <tr>
-        <td><a href="/manage/projects/<?= e($r['slug']) ?>/releases/<?= e(rawurlencode($r['version'])) ?>"><?= e($r['name']) ?> <?= e($r['version']) ?></a></td>
-        <td><?= Admin::state($r) ?></td>
-        <td class="num"><?= number_format((int) $r['downloads']) ?></td>
-        <td><?= human_date($r['published_at']) ?></td>
-      </tr>
+    <header><h2>Latest releases</h2></header>
+    <div class="panel"><table><tbody>
+<?php foreach (array_slice($releases, 0, 6) as $r): ?>
+      <tr><td><a href="/manage/projects/<?= e($r['slug']) ?>/releases/<?= e(rawurlencode($r['version'])) ?>"><?= e($r['name']) ?> <?= e($r['version']) ?></a></td><td><?= Admin::state($r) ?></td><td class="num soft"><?= gmdate('M j', (int) strtotime($r['published_at'])) ?></td></tr>
 <?php endforeach ?>
-      </tbody>
-    </table></div>
+    </tbody></table></div>
   </div>
 <?php endif ?>
-</div>
-<div class="stack">
 <?php if ($platforms): ?>
   <div class="card pad"><h2>Downloads by platform</h2>
 <?php foreach ($platforms as $row): $name = Platform::OS[$row['label']]; ?>
@@ -66,8 +50,6 @@ $most = max(array_column($platforms, 'n') ?: [1]);
 <?php endforeach ?>
   </div>
 <?php endif ?>
-<?php if ($hasRelease) require __DIR__ . '/page-preview.php' ?>
-  <div class="card pad"><h2>Activity</h2><?php $entries = array_slice($activity, 0, $platforms ? 6 : 8); require __DIR__ . '/activity.php' ?></div>
-</div>
+  <div class="card pad"><h2>Activity</h2><?php $entries = array_slice($activity, 0, 5); require __DIR__ . '/activity.php' ?></div>
 </div>
 <?php require __DIR__ . '/add-project.php' ?>

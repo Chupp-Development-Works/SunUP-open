@@ -130,6 +130,19 @@ final class Admin
         $_SESSION['flash'] = [$kind, $message];
     }
 
+    /** Every project with its versions, newest first: for the sidebar, and to fill in a new release. */
+    private static function composer(): array
+    {
+        $versions = [];
+        foreach (Releases::sort(Db::all('SELECT project_id, version, status FROM releases')) as $r) {
+            $versions[$r['project_id']][] = [$r['version'], $r['status']];
+        }
+        return array_map(
+            fn (array $p) => ['slug' => $p['slug'], 'name' => $p['name'], 'signed' => $p['public_key'] !== '', 'releases' => $versions[$p['id']] ?? []],
+            Db::all('SELECT id, slug, name, public_key FROM projects ORDER BY name COLLATE NOCASE')
+        );
+    }
+
     private static function page(string $template, array $vars): never
     {
         $toasts = isset($_SESSION['flash']) ? [[$_SESSION['flash'][0], e($_SESSION['flash'][1])]] : [];
@@ -141,7 +154,7 @@ final class Admin
         Site::render("admin/$template", $vars + [
             'admin' => true, 'toasts' => $toasts, 'csrf' => '<input type="hidden" name="csrf" value="' . e(Auth::csrf()) . '">',
             'cloudflare' => CloudflareAccess::isOn() && $visitor, 'who' => $_SESSION['who'] ?? 'Manager', 'visitor' => $visitor,
-            'counts' => ['projects' => (int) Db::value('SELECT COUNT(*) FROM projects'), 'buckets' => (int) Db::value('SELECT COUNT(*) FROM buckets')],
+            'composer' => self::composer(), 'counts' => ['buckets' => (int) Db::value('SELECT COUNT(*) FROM buckets')],
             'section' => '', 'activity' => Activity::latest(), 'newer' => Updates::newer(),
         ]);
     }
@@ -150,13 +163,23 @@ final class Admin
     {
         $activeSince = gmdate('Y-m-d\TH:i:s\Z', time() - Fleet::ACTIVE_DAYS * 86400);
         if (!$p) {
+            $projects = Db::all(
+                "SELECT p.*, (SELECT COALESCE(SUM(a.downloads), 0) FROM assets a JOIN releases r ON r.id = a.release_id WHERE r.project_id = p.id) AS downloads,
+                    (SELECT COUNT(*) FROM installs i WHERE i.project_id = p.id AND i.last_seen >= ?) AS installs
+                 FROM projects p ORDER BY p.name COLLATE NOCASE",
+                [$activeSince]
+            );
+            foreach ($projects as &$project) {
+                $project['latest'] = Releases::pick($project, 'nightly')[0] ?? null;
+                $project['days'] = Downloads::perDay((int) $project['id']);
+            }
+            unset($project);
             self::page('overview', [
                 'title' => 'Overview', 'section' => 'overview',
                 'days' => Downloads::perDay(), 'platforms' => Downloads::byPlatform(),
-                'firstProject' => Db::value('SELECT slug FROM projects ORDER BY id LIMIT 1'),
+                'projects' => $projects,
                 'hasRelease' => (bool) Db::value("SELECT 1 FROM releases WHERE status = 'live'"),
                 'facts' => [
-                    'projects' => (int) Db::value('SELECT COUNT(*) FROM projects'),
                     'downloads' => (int) Db::value('SELECT COALESCE(SUM(downloads), 0) FROM assets'),
                     'installs' => (int) Db::value('SELECT COUNT(*) FROM installs WHERE last_seen >= ?', [$activeSince]),
                     'free' => (int) disk_free_space(data_dir()),
@@ -164,7 +187,7 @@ final class Admin
                 'syncProblems' => Db::all("SELECT slug, name, last_sync_result FROM projects WHERE github_repo <> '' AND last_sync_result LIKE 'Failed:%'"),
                 'releases' => Db::all(
                     "SELECT r.*, p.slug, p.name, (SELECT COALESCE(SUM(downloads), 0) FROM assets WHERE release_id = r.id) AS downloads
-                     FROM releases r JOIN projects p ON p.id = r.project_id WHERE r.published_at IS NOT NULL ORDER BY r.published_at DESC LIMIT 10"
+                     FROM releases r JOIN projects p ON p.id = r.project_id WHERE r.published_at IS NOT NULL ORDER BY r.published_at DESC LIMIT 6"
                 ),
             ]);
         }
@@ -182,21 +205,11 @@ final class Admin
             self::page('look', ['title' => 'Look', 'section' => 'look', 'values' => $typed + Look::saved(), 'pages' => ($pages ?: ['_example' => 'Example project']) + ['' => 'Front page']]);
         }
         if ($p === ['look', 'preview']) {
-            Look::showDraft((isset($_GET['saved']) ? null : $_SESSION['look_draft'] ?? null) ?? Look::saved());
+            Look::showDraft($_SESSION['look_draft'] ?? Look::saved());
             Site::preview(input($_GET, 'page'));
         }
         if ($p === ['projects']) {
-            $projects = Db::all(
-                "SELECT p.*, (SELECT COALESCE(SUM(a.downloads), 0) FROM assets a JOIN releases r ON r.id = a.release_id WHERE r.project_id = p.id) AS downloads,
-                    (SELECT COUNT(*) FROM installs i WHERE i.project_id = p.id AND i.last_seen >= ?) AS installs
-                 FROM projects p ORDER BY p.name COLLATE NOCASE",
-                [$activeSince]
-            );
-            foreach ($projects as &$project) {
-                $project['latest'] = Releases::pick($project, 'nightly')[0] ?? null;
-                $project['days'] = Downloads::perDay((int) $project['id']);
-            }
-            self::page('projects', ['title' => 'Projects', 'section' => 'projects', 'projects' => $projects]);
+            redirect(app_url('/manage'), 302);
         }
         if ($p[0] === 'projects' && (count($p) === 2 || (count($p) === 3 && in_array($p[2], ['installs', 'connect', 'settings'], true)))) {
             $project = Releases::project($p[1]);
@@ -347,16 +360,7 @@ final class Admin
 
     private static function createProject(): string
     {
-        $slug = strtolower(input($_POST, 'slug'));
-        if (!valid_slug($slug) || in_array($slug, ['manage', 'admin', 'api', 'dl', 'cdn', 'feeds', 'assets', 'healthz'], true)) {
-            throw new HttpError(422, 'The address can use a-z, 0-9 and dashes, and can\'t be a reserved word.');
-        }
-        if (Db::one('SELECT 1 FROM projects WHERE slug = ?', [$slug])) {
-            throw new HttpError(409, 'That address is taken.');
-        }
-        Db::insert('projects', ['slug' => $slug, 'name' => mb_substr(input($_POST, 'name') ?: $slug, 0, 80), 'accent' => '', 'created_at' => now()]);
-        Activity::add('Added the project ' . (input($_POST, 'name') ?: $slug));
-        return "/manage/projects/$slug";
+        return '/manage/projects/' . Releases::createProject(input($_POST, 'name'), input($_POST, 'slug'))['slug'];
     }
 
     private static function postProject(array $project, array $p): string
@@ -377,11 +381,7 @@ final class Admin
             self::confirm($project['slug']);
             Releases::deleteProject($project);
             self::flash("{$project['name']} was deleted.");
-            return '/manage/projects';
-        }
-        if ($p === ['releases', 'new']) {
-            $r = Releases::create($project, Releases::version(input($_POST, 'version')), Releases::channel(input($_POST, 'channel', 'stable')), '');
-            return "$home/releases/{$r['version']}";
+            return '/manage';
         }
         if ($p[0] === 'releases' && isset($p[1])) {
             $release = Releases::find((int) $project['id'], $p[1]);
@@ -405,6 +405,10 @@ final class Admin
                 case 'restore':
                     Releases::update($release, ['status' => 'live']);
                     self::flash('Restored.');
+                    return $page;
+                case 'asset-platform':
+                    Releases::setPlatform($project, $release, input($_POST, 'filename'), input($_POST, 'os'), input($_POST, 'arch'));
+                    self::flash('Platform saved.');
                     return $page;
                 case 'asset-delete':
                     Releases::deleteAsset($release, input($_POST, 'filename'));

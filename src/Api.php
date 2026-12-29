@@ -13,6 +13,12 @@ final class Api
             http_response_code(204);
             exit;
         }
+        if ($p === ['projects'] && $method === 'POST') {
+            Auth::requireWrite();
+            $body = self::body();
+            $project = Releases::createProject(input($body, 'name'), input($body, 'slug'));
+            json_out(['slug' => $project['slug'], 'name' => $project['name']], 201);
+        }
         if ($p[0] === 'projects' && $n >= 2) {
             $project = Releases::project($p[1]);
             if ($method === 'GET') {
@@ -142,7 +148,9 @@ final class Api
     {
         if ($method === 'POST' && $id === '') {
             $body = self::body();
-            json_out(['id' => Storage::begin(input($body, 'filename'), (int) input($body, 'size')), 'chunk_size' => Storage::CHUNK_BYTES], 201);
+            $id = Storage::begin(input($body, 'filename'), (int) input($body, 'size'));
+            [$os, $arch] = Platform::guess(input($body, 'filename'));
+            json_out(['id' => $id, 'chunk_size' => Storage::CHUNK_BYTES, 'os' => $os, 'arch' => $arch], 201);
         }
         if ($method === 'GET') {
             $u = Storage::upload($id);

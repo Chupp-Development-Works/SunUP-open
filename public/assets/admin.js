@@ -38,25 +38,40 @@ async function api(method, url, body) {
     body: raw ? body : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `The server answered ${res.status}.`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `The server answered ${res.status}.`), { status: res.status });
   return data;
 }
 
-async function upload(file, onProgress) {
-  const { id, chunk_size: size } = await api('POST', '/api/v1/uploads', { filename: file.name, size: file.size });
-  for (let offset = 0; offset < file.size;) {
-    ({ received: offset } = await api('PUT', `/api/v1/uploads/${id}?offset=${offset}`, file.slice(offset, offset + size)));
-    onProgress(Math.round((offset / file.size) * 100));
+async function upload(file, onProgress, onBegin = () => {}, isCancelled = () => false) {
+  const began = await api('POST', '/api/v1/uploads', { filename: file.name, size: file.size });
+  onBegin(began);
+  const url = `/api/v1/uploads/${began.id}`;
+  let offset = 0;
+  let tries = 0;
+  while (offset < file.size) {
+    if (isCancelled()) throw new Error('Cancelled.');
+    try {
+      // After a hiccup, ask how much arrived and go on from there.
+      if (tries) ({ received: offset } = await api('GET', url));
+      if (offset < file.size) ({ received: offset } = await api('PUT', `${url}?offset=${offset}`, file.slice(offset, offset + began.chunk_size)));
+      tries = 0;
+      onProgress(Math.round((offset / file.size) * 100));
+    } catch (error) {
+      const canWait = !error.status || error.status >= 500 || error.status === 409;
+      if (!canWait || ++tries > 6) throw error.status ? error : new Error('The connection dropped.');
+      await new Promise((resolve) => { setTimeout(resolve, 1000 * tries); });
+    }
   }
-  return id;
+  return began.id;
 }
 
 for (const form of document.querySelectorAll('form[data-upload]')) {
   let failed;
-  const button = form.querySelector('button');
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    button.disabled = true;
+  const picker = form.querySelector('input[type=file]');
+  form.addEventListener('submit', (event) => event.preventDefault());
+  picker.addEventListener('change', async () => {
+    if (!picker.files.length) return;
+    picker.disabled = true;
     failed?.remove();
     const busy = toast('Uploading', 'busy');
     const bar = document.createElement('progress');
@@ -65,7 +80,7 @@ for (const form of document.querySelectorAll('form[data-upload]')) {
     busy.append(bar);
     busy.querySelector('.toast-close').remove();
     try {
-      for (const file of form.querySelector('input[type=file]').files) {
+      for (const file of picker.files) {
         busy.querySelector('p').textContent = `Uploading ${file.name}`;
         bar.value = 0;
         const id = await upload(file, (pct) => { bar.value = pct; });
@@ -74,9 +89,6 @@ for (const form of document.querySelectorAll('form[data-upload]')) {
         if (form.dataset.upload === 'bucket') {
           const folder = form.elements.folder.value.replace(/^\/+|\/+$/g, '');
           body.path = (folder ? `${folder}/` : '') + file.name;
-        } else {
-          body.os = form.elements.os.value;
-          body.arch = form.elements.arch.value;
         }
         await api('POST', form.dataset.url, body);
       }
@@ -84,9 +96,26 @@ for (const form of document.querySelectorAll('form[data-upload]')) {
     } catch (error) {
       busy.remove();
       failed = toast(`Upload failed. ${error.message}`, 'error');
-      button.disabled = false;
+      picker.disabled = false;
+      picker.value = '';
     }
   });
+}
+
+// Forms that save as soon as something is picked.
+for (const form of document.querySelectorAll('form[data-saves]')) form.addEventListener('change', () => form.requestSubmit());
+
+// A new project's address follows its name, until you type your own.
+const addProject = document.querySelector('#add-project form');
+if (addProject) {
+  const { name, slug } = addProject.elements;
+  let own = false;
+  const show = () => { addProject.querySelector('[data-slug]').textContent = slug.value || 'my-app'; };
+  name.addEventListener('input', () => {
+    if (!own) slug.value = name.value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+    show();
+  });
+  slug.addEventListener('input', () => { own = slug.value !== ''; show(); });
 }
 
 // The areas you can drop files on.
@@ -96,7 +125,7 @@ for (const area of document.querySelectorAll('.drop')) {
   for (const name of ['dragleave', 'drop']) area.addEventListener(name, over(false));
 }
 const readable = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
-for (const area of document.querySelectorAll('.files-drop')) {
+for (const area of document.querySelectorAll('main .files-drop')) {
   const picked = area.querySelector('.picked');
   const empty = picked.textContent;
   area.querySelector('input').addEventListener('change', ({ target: { files } }) => {
@@ -262,9 +291,6 @@ function fitFrame(box, width) {
   if (!room) return;
   const scale = Math.min(1, room / width);
   Object.assign(frame.style, { width: `${width}px`, height: `${height / scale}px`, transform: `scale(${scale})`, left: `${Math.max(0, (room - width * scale) / 2)}px` });
-}
-for (const box of document.querySelectorAll('[data-fit]')) {
-  new ResizeObserver(() => fitFrame(box, Number(box.dataset.fit))).observe(box);
 }
 
 // Charts: point at a day to see its number.

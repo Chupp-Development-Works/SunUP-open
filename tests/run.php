@@ -271,7 +271,7 @@ check('cross-site sign-in refused', http('POST', '/manage/login', ['password' =>
 $login = http('POST', '/manage/login', ['password' => 'correct horse battery'], [], false);
 $cookie = ['Cookie: ' . explode(';', $login['headers']['set-cookie'] ?? '')[0]];
 check('sign in', $login['status'] === 303 && preg_match('/HttpOnly/i', $login['headers']['set-cookie']) === 1, $login['headers']);
-foreach (['/manage', '/manage/update', '/manage/projects', '/manage/projects/app', '/manage/projects/app/installs', '/manage/projects/app/connect', '/manage/projects/app/settings', '/manage/projects/app/releases/1.4.0', '/manage/projects/other/releases/9.0.0', '/manage/projects/mirror', '/manage/buckets', '/manage/buckets/web', '/manage/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
+foreach (['/manage', '/manage/update', '/manage/projects/app', '/manage/projects/app/installs', '/manage/projects/app/connect', '/manage/projects/app/settings', '/manage/projects/app/releases/1.4.0', '/manage/projects/other/releases/9.0.0', '/manage/projects/mirror', '/manage/buckets', '/manage/buckets/web', '/manage/tokens', '/', '/app', '/app?channel=beta', '/mirror', '/healthz'] as $page) {
     $r = http('GET', $page, null, $cookie);
     check("page $page", $r['status'] === 200, $r['status']);
 }
@@ -280,10 +280,32 @@ $csrf = $m[1] ?? '';
 check('csrf required on forms', http('POST', '/manage/projects/new', ['slug' => 'x', 'name' => 'x'], $cookie, false)['status'] === 403);
 check('csrf required on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], $cookie)['status'] === 403);
 check('csrf accepted on api', http('POST', '/api/v1/uploads', ['filename' => 'a', 'size' => 1], [...$cookie, "X-CSRF: $csrf"])['status'] === 201);
-$form = fn (string $path, array $f, string $from = '/manage/projects') => http('POST', $path, $f + ['csrf' => $csrf], [...$cookie, "Referer: $url$from"], false)['headers']['location'] ?? '';
+$form = fn (string $path, array $f, string $from = '/manage') => http('POST', $path, $f + ['csrf' => $csrf], [...$cookie, "Referer: $url$from"], false)['headers']['location'] ?? '';
 check('add project', $form('/manage/projects/new', ['slug' => 'made', 'name' => '<b>Made</b>']) === "$url/manage/projects/made");
 check('names are escaped', str_contains(http('GET', '/made')['body'], '&lt;b&gt;Made') && !str_contains(http('GET', '/made')['body'], '<b>Made'));
-check('reserved address', $form('/manage/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/manage/projects");
+check('reserved address', $form('/manage/projects/new', ['slug' => 'admin', 'name' => 'x']) === "$url/manage");
+check('the old project list leads home', http('GET', '/manage/projects', null, $cookie)['headers']['location'] === "$url/manage");
+// What the New release window does
+$winMine = [...$cookie, "X-CSRF: $csrf"];
+$winNew = http('POST', '/api/v1/projects', ['name' => 'Fresh App 2!'], $winMine);
+check('a release can make its project', $winNew['status'] === 201 && $winNew['json'] === ['slug' => 'fresh-app-2', 'name' => 'Fresh App 2!'], $winNew);
+check('but not twice, without a name, or signed out', http('POST', '/api/v1/projects', ['name' => 'Fresh app 2'], $winMine)['status'] === 409 && http('POST', '/api/v1/projects', ['name' => ''], $winMine)['status'] === 422 && http('POST', '/api/v1/projects', ['name' => 'Nope'])['status'] === 401);
+$winUp = http('POST', '/api/v1/uploads', ['filename' => 'Fresh-2.0.0-linux-arm64.zip', 'size' => 3], $winMine)['json'];
+check('an upload says which platform its name means', $winUp['os'] === 'linux' && $winUp['arch'] === 'arm64');
+http('PUT', "/api/v1/uploads/{$winUp['id']}?offset=0", 'abc', [...$winMine, 'Content-Type: application/octet-stream']);
+http('POST', '/api/v1/projects/fresh-app-2/releases', ['version' => '2.0.0'], $winMine);
+http('POST', '/api/v1/projects/fresh-app-2/releases/2.0.0/assets', ['upload_id' => $winUp['id'], 'os' => 'any', 'arch' => 'any'], $winMine);
+http('PATCH', '/api/v1/projects/fresh-app-2/releases/2.0.0', ['status' => 'live', 'rollout' => 100], $winMine);
+$winFresh = fn () => Releases::find((int) Releases::project('fresh-app-2')['id'], '2.0.0');
+check('published from the window', $winFresh()['status'] === 'live' && $winFresh()['assets'][0]['os'] === 'any');
+$winAt = '/manage/projects/fresh-app-2/releases/2.0.0';
+$form("$winAt/asset-platform", ['filename' => $winUp['filename'] ?? 'Fresh-2.0.0-linux-arm64.zip', 'os' => 'windows', 'arch' => 'x64'], $winAt);
+check('its platform can be corrected later', $winFresh()['assets'][0]['os'] === 'windows' && $winFresh()['assets'][0]['arch'] === 'x64');
+$form("$winAt/asset-platform", ['filename' => 'Fresh-2.0.0-linux-arm64.zip', 'os' => 'beos', 'arch' => 'x64'], $winAt);
+Db::run("UPDATE projects SET public_key = 'x' WHERE slug = 'fresh-app-2'");
+$form("$winAt/asset-platform", ['filename' => 'Fresh-2.0.0-linux-arm64.zip', 'os' => 'macos', 'arch' => 'x64'], $winAt);
+check('not to nonsense, and not under a signature', $winFresh()['assets'][0]['os'] === 'windows');
+Releases::deleteProject(Releases::project('fresh-app-2'));
 $form('/manage/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
 check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '');
 $form('/manage/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'https://e.com', 'github_repo' => 'https://github.com/a/b.git', 'listed' => '1']);
@@ -541,7 +563,7 @@ check('uploads work in the same session', $api() === 201);
 sleep(4);
 check('and end with the Cloudflare sign-in', $api() === 401);
 $token = $jwt();
-$r = http('GET', '/manage/projects', null, $cf($token));
+$r = http('GET', '/manage', null, $cf($token));
 preg_match('/data-csrf="([a-f0-9]+)"/', $r['body'], $m);
 $as = [$sess($r), ...$cf($token)];
 check('changes still need the form token', http('POST', '/manage/projects/new', ['slug' => 'viacf', 'name' => 'Via CF'], $as, false)['status'] === 403);

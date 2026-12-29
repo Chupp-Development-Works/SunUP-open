@@ -11,6 +11,22 @@ final class Releases
         return Db::one('SELECT * FROM projects WHERE slug = ?', [$slug]) ?? throw new HttpError(404, 'No such project.');
     }
 
+    /** Without an address, it gets one from its name. */
+    public static function createProject(string $name, string $slug): array
+    {
+        $name = mb_substr($name ?: $slug, 0, 80);
+        $slug = strtolower($slug) ?: trim(substr((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), 0, 64), '-');
+        if (!valid_slug($slug) || in_array($slug, ['manage', 'admin', 'api', 'dl', 'cdn', 'feeds', 'assets', 'healthz'], true)) {
+            throw new HttpError(422, 'The address can use a-z, 0-9 and dashes, and can\'t be a reserved word.');
+        }
+        if (Db::one('SELECT 1 FROM projects WHERE slug = ?', [$slug])) {
+            throw new HttpError(409, "The address $slug is taken.");
+        }
+        Db::insert('projects', ['slug' => $slug, 'name' => $name, 'accent' => '', 'created_at' => now()]);
+        Activity::add("Added the project $name");
+        return self::project($slug);
+    }
+
     public static function channel(string $name): string
     {
         return in_array($name, self::CHANNELS, true) ? $name : throw new HttpError(422, 'Unknown channel. Use one of: ' . implode(', ', self::CHANNELS));
@@ -227,6 +243,16 @@ final class Releases
         $asset = array_column($release['assets'], null, 'filename')[$filename] ?? throw new HttpError(404, 'No such file.');
         self::checkSignature($project, $release['version'], $asset, $signature);
         Db::run('UPDATE assets SET signature = ?, sparkle_signature = ? WHERE id = ?', [$signature, $sparkle ?: $asset['sparkle_signature'], $asset['id']]);
+    }
+
+    /** For a file whose name didn't say what it's for. */
+    public static function setPlatform(array $project, array $release, string $filename, string $os, string $arch): void
+    {
+        $asset = array_column($release['assets'], null, 'filename')[$filename] ?? throw new HttpError(404, 'No such file.');
+        if ($asset['signature'] !== '' || $project['public_key'] !== '') {
+            throw new HttpError(409, 'The signature covers the platform. Publish the file again to change it.');
+        }
+        Db::run('UPDATE assets SET os = ?, arch = ? WHERE id = ?', [Platform::os($os), Platform::arch($arch), $asset['id']]);
     }
 
     public static function deleteAsset(array $release, string $filename): void

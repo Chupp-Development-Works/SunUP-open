@@ -49,11 +49,8 @@ $in = fn (string $path) => "$base?folder=" . rawurlencode($path);
   </form>
 <?php else: ?><p class="empty"><?= $search !== '' ? 'No files with that in their name.' : ($folder !== '' ? 'This folder is empty.' : 'No files yet.') ?></p><?php endif ?>
   <form class="pad" data-upload="bucket" data-url="/api/v1/buckets/<?= e($bucket['name']) ?>/files">
+    <label>Upload into this folder <input name="folder" value="<?= e($folder) ?>" placeholder="No folder" list="folders"></label>
     <?php require __DIR__ . '/drop.php' ?>
-    <div class="fields two">
-      <label>Folder <input name="folder" value="<?= e($folder) ?>" placeholder="Optional" list="folders"></label>
-      <button class="primary">Upload</button>
-    </div>
   </form>
 </div>
 <div class="stack">
