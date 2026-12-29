@@ -107,7 +107,7 @@ final class Releases
         return null;
     }
 
-    /** What a project's page opens with: stable, or the next channel along when nothing stable is out yet. */
+    /** What people get when nobody named a channel: stable, or the next channel along when nothing stable is out yet. */
     public static function firstChannel(array $project): string
     {
         foreach (self::CHANNELS as $channel) {

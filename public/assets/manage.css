@@ -216,6 +216,11 @@ label[hidden] { display: none; }
 @media (min-width: 47.01rem) { .top [data-compose] { display: none; } }
 .panel + form .files-drop { min-height: 5rem; padding: .8rem; }
 
+/* Connect */
+.copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
+.copy-row .secret { padding: .5rem .8rem; }
+.try-it { padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--well); }
+
 /* A new release */
 #composer { width: min(47rem, calc(100vw - 2rem)); padding: 1.25rem; }
 #composer form { gap: .9rem; }

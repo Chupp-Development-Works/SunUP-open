@@ -19,7 +19,7 @@ final class Feeds
 
     /**
      * electron-updater "generic" provider: latest.yml, latest-mac.yml, latest-linux.yml,
-     * latest-linux-arm64.yml. "latest" is the stable channel; beta.yml and nightly.yml also work.
+     * latest-linux-arm64.yml. "latest" is the stable channel, or beta until something stable is out; beta.yml and nightly.yml also work.
      */
     private static function electron(array $project, string $file): never
     {
@@ -39,7 +39,7 @@ final class Feeds
             'arm' => ['armv7'],
             'ia32' => ['x86'],
         };
-        foreach (Releases::visible((int) $project['id'], $m[1] === 'latest' ? 'stable' : $m[1]) as $release) {
+        foreach (Releases::visible((int) $project['id'], $m[1] === 'latest' ? Releases::firstChannel($project) : $m[1]) as $release) {
             $files = array_filter($release['assets'], fn (array $a) => $a['os'] === $os
                 && in_array(strtolower(pathinfo($a['filename'], PATHINFO_EXTENSION)), $exts, true)
                 && ($arches === null || in_array($a['arch'], $arches, true)));
@@ -72,7 +72,7 @@ final class Feeds
     private static function tauri(array $project, string $target, string $arch, string $current): never
     {
         $current = Releases::version($current);
-        $channel = Releases::channel(input($_GET, 'channel', 'stable'));
+        $channel = Releases::channel(input($_GET, 'channel') ?: Releases::firstChannel($project));
         $id = input($_GET, 'id');
         $id = Fleet::validId($id) ? $id : '';
         $os = Platform::os($target);

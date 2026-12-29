@@ -144,7 +144,7 @@ final class Site
             // /dl/kiosk/latest/linux or /dl/kiosk/latest/linux-arm64: a stable link for docs and scripts
             [$os, $arch] = explode('-', $file, 2) + [1 => ''];
             $os = Platform::os($os);
-            $pick = Releases::pick($project, Releases::channel(input($_GET, 'channel', 'stable')), $os, $arch === '' ? '' : Platform::arch($arch))
+            $pick = Releases::pick($project, Releases::channel(input($_GET, 'channel') ?: Releases::firstChannel($project)), $os, $arch === '' ? '' : Platform::arch($arch))
                 ?? throw new HttpError(404, 'No release for that platform yet.');
             header('Cache-Control: no-store');
             redirect(Releases::assetUrl($slug, $pick[0]['version'], $pick[1]['filename']), 302);

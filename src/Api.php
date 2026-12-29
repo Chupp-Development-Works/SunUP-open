@@ -91,7 +91,7 @@ final class Api
         header('Cache-Control: public, max-age=60');
         $limit = max(1, min(50, (int) input($_GET, 'limit', '5')));
         $releases = array_filter(
-            Releases::visible((int) $project['id'], Releases::channel(input($_GET, 'channel', 'stable'))),
+            Releases::visible((int) $project['id'], Releases::channel(input($_GET, 'channel') ?: Releases::firstChannel($project))),
             fn (array $r) => (int) $r['rollout'] >= 100
         );
         json_out([
@@ -111,7 +111,7 @@ final class Api
      */
     private static function latest(array $project): never
     {
-        $channel = Releases::channel(input($_GET, 'channel', 'stable'));
+        $channel = Releases::channel(input($_GET, 'channel') ?: Releases::firstChannel($project));
         $os = input($_GET, 'os');
         $os = $os === '' ? '' : Platform::os($os);
         $arch = input($_GET, 'arch');

@@ -220,7 +220,7 @@ if (preview) {
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
-    toast('Link copied.');
+    toast('Copied.');
     return true;
   } catch {
     return false; // Browsers only allow this over https, and some only right after a click.
@@ -228,7 +228,7 @@ async function copy(text) {
 }
 for (const button of document.querySelectorAll('[data-copy]')) {
   button.addEventListener('click', async () => {
-    if (!await copy(button.dataset.copy)) prompt('Copy this link', button.dataset.copy);
+    if (!await copy(button.dataset.copy)) prompt('Copy this', button.dataset.copy);
   });
 }
 const linkWindow = document.getElementById('make-link');

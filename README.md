@@ -298,7 +298,7 @@ Select a project in the sidebar to open it.
 | Beta | People who chose beta. They get stable releases too. |
 | Nightly | People who chose nightly. They get everything. |
 
-Until a project has a stable release, its page shows the newest beta or nightly one, with a label. Apps that check for updates still only get the channel they ask for.
+Until a project has a stable release, its page, download button and update checks use the newest beta or nightly one. Apps that ask for a channel by name only get that channel.
 
 You can't replace a file once it's published, so nobody ends up with two different copies of the same version. Publish a new version instead.
 
@@ -450,7 +450,7 @@ Add one line to your website's HTML, where you want the button. The project's **
 | Setting | What it does |
 | --- | --- |
 | `data-project` | The project's address. Required. |
-| `data-channel` | `stable`, `beta` or `nightly`. The default is `stable`. |
+| `data-channel` | `stable`, `beta` or `nightly`. The default is `stable`, or the newest beta until a stable release is out. |
 | `data-changelog` | How many releases of notes to show. The default is none. |
 | `data-label` | The button's text. `{os}` and `{version}` are filled in for you. |
 | `data-accent` | The button's color, such as `#1f5fbf`. The default is the project's color. |

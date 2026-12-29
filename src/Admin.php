@@ -218,6 +218,8 @@ final class Admin
             if ($tab === '') {
                 $vars['days'] = Downloads::perDay((int) $project['id']);
                 $vars['releases'] = Releases::withAssets(Releases::sort(Db::all('SELECT * FROM releases WHERE project_id = ?', [$project['id']])));
+            } elseif ($tab === 'connect') {
+                $vars['latest'] = Releases::pick($project, Releases::firstChannel($project))[0] ?? null;
             } elseif ($tab === 'installs') {
                 $vars['byVersion'] = Fleet::counts((int) $project['id'], 'version');
                 $vars['byOs'] = Fleet::counts((int) $project['id'], 'os');

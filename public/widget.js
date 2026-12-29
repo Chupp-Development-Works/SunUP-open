@@ -4,7 +4,7 @@
  *   <script src="https://downloads.example.com/widget.js" data-project="my-app" async></script>
  *
  * data-project    required, the project address
- * data-channel    stable (default), beta or nightly
+ * data-channel    stable, beta or nightly; defaults to stable, or beta until something stable is out
  * data-changelog  how many releases of notes to show (default 0)
  * data-label      button text; {os} and {version} are filled in
  * data-accent     button color; defaults to the project's own
@@ -52,7 +52,7 @@
 
   async function main() {
     const notes = Math.max(0, parseInt(opt.changelog || '0', 10) || 0);
-    const url = `${origin}/api/v1/projects/${encodeURIComponent(opt.project)}?channel=${encodeURIComponent(opt.channel || 'stable')}&limit=${Math.max(1, notes)}`;
+    const url = `${origin}/api/v1/projects/${encodeURIComponent(opt.project)}?limit=${Math.max(1, notes)}${opt.channel ? `&channel=${encodeURIComponent(opt.channel)}` : ''}`;
     const [res, arch] = await Promise.all([fetch(url), cpu()]);
     if (!res.ok) throw new Error(`SunUP: ${res.status} for project "${opt.project}"`);
     const { project, releases } = await res.json();

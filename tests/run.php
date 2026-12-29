@@ -310,7 +310,12 @@ Db::run("UPDATE releases SET channel = 'beta' WHERE version = '2.0.0' AND projec
 $winHome = http('GET', '/')['body'];
 $winPage = http('GET', '/fresh-app-2')['body'];
 check('a project with only a beta shows it', str_contains($winHome, '<span class="tag">Beta</span> 2.0.0') && str_contains($winPage, 'Version 2.0.0 <span class="tag">Beta</span>') && !str_contains($winPage, '?channel=stable'));
-check('but apps on stable are not offered it', http('GET', '/api/v1/projects/fresh-app-2/latest')['json']['latest'] === null);
+check('so do its button, links and update checks', http('GET', '/api/v1/projects/fresh-app-2')['json']['releases'][0]['version'] === '2.0.0'
+    && http('GET', '/api/v1/projects/fresh-app-2/latest?current=1.0.0&os=windows&arch=x64')['json']['action'] === 'update'
+    && str_contains(http('GET', '/dl/fresh-app-2/latest/windows', null, [], false)['headers']['location'] ?? '', '/dl/fresh-app-2/2.0.0/'));
+check('but apps that ask for stable are not offered it', http('GET', '/api/v1/projects/fresh-app-2/latest?channel=stable')['json']['latest'] === null && http('GET', '/dl/fresh-app-2/latest/windows?channel=stable')['status'] === 404);
+$winConnect = http('GET', '/manage/projects/fresh-app-2/connect', null, $cookie)['body'];
+check('Connect lists the platforms that are out', str_contains($winConnect, '/dl/fresh-app-2/latest/windows-x64') && !str_contains($winConnect, '/latest/macos'));
 Releases::deleteProject(Releases::project('fresh-app-2'));
 $form('/manage/projects/made/settings', ['name' => 'Made', 'accent' => '#ff8800', 'homepage' => 'javascript:alert(1)']);
 check('bad website refused', Releases::project('made')['homepage'] === '' && Releases::project('made')['accent'] === '');
