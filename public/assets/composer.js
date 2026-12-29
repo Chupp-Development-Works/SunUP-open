@@ -85,6 +85,7 @@ function addFiles(files) {
     const bar = Object.assign(document.createElement('progress'), { max: 100, value: 0 });
     os.append(...options(OS));
     arch.append(...options(ARCH));
+    os.value = 'any'; // Until its upload starts and the server says.
     os.setAttribute('aria-label', `Platform of ${file.name}`);
     arch.setAttribute('aria-label', `Processor of ${file.name}`);
     drop.setAttribute('aria-label', `Remove ${file.name}`);

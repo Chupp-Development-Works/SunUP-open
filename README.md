@@ -6,7 +6,7 @@ An open source home for your software downloads. Publish a release once, and Sun
 
 It runs on your own server as a service that starts by itself. There's no database to set up, and everything it stores is in one folder.
 
-![A download page with a button for the visitor's platform, all files and a changelog](docs/page.png)
+![Dropping three files on the manager, publishing them as version 1.4.1, opening the download page, then trying other looks](docs/demo.gif)
 
 ## Contents
 
@@ -30,6 +30,7 @@ It runs on your own server as a service that starts by itself. There's no databa
 
 ## What it does
 
+- Publishes a release when you drop its files on the page
 - Gives each project a download page that picks the right file for the visitor's computer
 - Shows release notes, checksums and older versions
 - Looks how you want: eight ready-made looks, or pick your own layout, colors, fonts and shape
@@ -45,6 +46,8 @@ It runs on your own server as a service that starts by itself. There's no databa
 - Can refuse any file that isn't signed with your key
 - Keeps your server private. You don't open any ports, and your home IP stays hidden.
 - Tells you when there's a newer version of SunUP
+
+![A download page with a button for the visitor's platform, all files and a changelog](docs/page.png)
 
 ## Install
 
